@@ -15,6 +15,7 @@ import (
 	"apkbuilder/internal/auth"
 	"apkbuilder/internal/builder"
 	"apkbuilder/internal/config"
+	"apkbuilder/internal/icon"
 	"apkbuilder/internal/keystore"
 )
 
@@ -43,17 +44,23 @@ func main() {
 		log.Fatalf("[Error] Failed to initialize keystore manager: %v", err)
 	}
 
+	// Initialize Custom App Icon Store
+	iconStore, err := icon.NewStore(cfg.DataDir)
+	if err != nil {
+		log.Fatalf("[Error] Failed to initialize icon store: %v", err)
+	}
+
 	// Initialize System Tracker
 	st := api.NewSystemTracker(cfg.IdleWarningMinutes)
 
 	// Initialize Build Runner
-	runner, err := builder.NewRunner(cfg.DataDir, cfg.AndroidHome, cfg.FlutterHome, cfg.BuildTimeoutMinutes)
+	runner, err := builder.NewRunner(cfg.DataDir, cfg.AndroidHome, cfg.FlutterHome, cfg.BuildTimeoutMinutes, iconStore)
 	if err != nil {
 		log.Fatalf("[Error] Failed to initialize build runner: %v", err)
 	}
 
 	// Setup Router
-	router, err := api.SetupRouter(tm, rl, km, runner, st)
+	router, err := api.SetupRouter(tm, rl, km, iconStore, runner, st)
 	if err != nil {
 		log.Fatalf("[Error] Failed to setup router: %v", err)
 	}

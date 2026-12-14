@@ -19,6 +19,12 @@
 - **Smart Project Auto-Detection:**
   - **Android Gradle Projects:** Supports Groovy and Kotlin DSL (`build.gradle`, `build.gradle.kts`, `settings.gradle.kts`), AGP 8.x / 9.x, and Gradle 9.3+. If a repository lacks the Gradle wrapper executable or jar, APK Builder automatically injects an embedded wrapper while preserving your custom distribution configuration.
   - **Flutter Projects:** Supports modern Flutter apps (`pubspec.yaml`). Ships with Flutter **3.47.9** stable and **Dart SDK 3.13.7** (satisfying modern dependencies such as `environment: sdk: ^3.13.5+`). Automatically detects outdated cached SDKs and auto-upgrades them on demand.
+- **Custom App Logo (Optional):**
+  - Upload a PNG, JPG, or WebP logo (max 5 MB, minimum 512×512 px, recommended 1024×1024 px) via drag-and-drop or mobile gallery/file picker.
+  - Live Android launcher mask previews (**Circle**, **Squircle**, and **Square**), adaptive background color picker, and non-square **Crop to center** / **Fit with background color** framing controls.
+  - Pure-Go Lanczos resizing (`golang.org/x/image` + `disintegration/imaging`, zero ImageMagick dependency) with strict magic-byte content sniffing and decompression-bomb bounds (max 4096×4096 px).
+  - Automatically generates legacy (`ic_launcher.png`, circular-masked `ic_launcher_round.png` at mdpi–xxxhdpi), 108dp adaptive foregrounds with 66dp safe-zone padding, `mipmap-anydpi-v26` adaptive XMLs, and background color resources.
+  - Parses `AndroidManifest.xml` (Gradle `app/src/main` or Flutter `android/app/src/main`), preserves custom icon names, cleans conflicting `.webp`/vector/XML icon resources, injects into the cloned working copy only (never commits/pushes), and cleans up uploaded & generated files with build cleanup.
 - **Signed Release Pipeline:**
   - Built-in RSA 2048 keystore generator via `keytool -genkeypair`.
   - Supports uploading existing `.jks` or `.keystore` files.
@@ -219,6 +225,8 @@ All endpoints except `POST /api/auth/login` require `Authorization: Bearer <toke
 | `GET` | `/api/keystore/download/:id` | Download generated `.keystore` |
 | `GET` | `/api/keystore/info/:id` | Download `info.txt` with credentials & backup alert |
 | `POST` | `/api/keystore/upload` | Multipart upload for existing `.jks` / `.keystore` |
+| `POST` | `/api/build/icon` | Multipart upload & validation for custom app logo (PNG/JPG/WebP) |
+| `DELETE` | `/api/build/icon/:id` | Delete a staged custom app logo |
 | `POST` | `/api/build/start` | Start Android or Flutter build pipeline |
 | `GET` | `/api/build/status` | Current pipeline stage and metadata |
 | `GET` | `/api/build/logs` | Server-Sent Events (SSE) live log stream |

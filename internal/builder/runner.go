@@ -19,17 +19,24 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"apkbuilder/internal/icon"
 )
 
 type BuildRequest struct {
-	RepoURL       string `json:"repo_url" binding:"required"`
-	Branch        string `json:"branch"`
-	GitToken      string `json:"git_token"`
-	BuildType     string `json:"build_type"` // "debug" or "release"
-	KeystoreID    string `json:"keystore_id"`
-	KeystoreAlias string `json:"keystore_alias"`
-	StorePassword string `json:"store_password"`
-	KeyPassword   string `json:"key_password"`
+	RepoURL        string `json:"repo_url" binding:"required"`
+	Branch         string `json:"branch"`
+	GitToken       string `json:"git_token"`
+	BuildType      string `json:"build_type"` // "debug" or "release"
+	KeystoreID     string `json:"keystore_id"`
+	KeystoreAlias  string `json:"keystore_alias"`
+	StorePassword  string `json:"store_password"`
+	KeyPassword    string `json:"key_password"`
+	IconID         string `json:"icon_id"`
+	IconCropMode   string `json:"icon_crop_mode"`
+	IconFitBgColor string `json:"icon_fit_bg_color"`
+	IconBgColor    string `json:"icon_bg_color"`
+	IconFallback   bool   `json:"icon_fallback"`
 }
 
 type BuildStatus struct {
@@ -61,9 +68,10 @@ type Runner struct {
 	masker        *Masker
 	outputApkPath string
 	activeDir     string
+	iconStore     *icon.Store
 }
 
-func NewRunner(dataDir string, androidHome string, flutterHome string, timeoutMinutes int) (*Runner, error) {
+func NewRunner(dataDir string, androidHome string, flutterHome string, timeoutMinutes int, iconStore *icon.Store) (*Runner, error) {
 	buildsDir := filepath.Join(dataDir, "builds")
 	if err := os.MkdirAll(buildsDir, 0700); err != nil {
 		return nil, fmt.Errorf("failed to create builds directory: %w", err)
@@ -83,6 +91,7 @@ func NewRunner(dataDir string, androidHome string, flutterHome string, timeoutMi
 		timeout:     time.Duration(timeoutMinutes) * time.Minute,
 		logger:      logger,
 		masker:      masker,
+		iconStore:   iconStore,
 		currentBuild: &BuildStatus{
 			Status: "idle",
 		},
@@ -190,6 +199,31 @@ func (r *Runner) StartBuild(req *BuildRequest, keystorePath string) error {
 		return fmt.Errorf("failed to create build directory: %w", err)
 	}
 
+	var iconSourcePath string
+	if strings.TrimSpace(req.IconID) != "" {
+		if r.iconStore == nil {
+			r.mu.Unlock()
+			return errors.New("icon storage is not initialized")
+		}
+		if _, err := icon.NormalizeHexColor(req.IconBgColor, icon.DefaultBgColor); err != nil {
+			r.mu.Unlock()
+			return fmt.Errorf("invalid adaptive icon background color: %w", err)
+		}
+		if strings.TrimSpace(req.IconFitBgColor) != "" {
+			if _, err := icon.NormalizeHexColor(req.IconFitBgColor, icon.DefaultBgColor); err != nil {
+				r.mu.Unlock()
+				return fmt.Errorf("invalid crop/fit background color: %w", err)
+			}
+		}
+		stagedPath, err := r.iconStore.ConsumeTo(req.IconID, filepath.Join(buildDir, "icon"))
+		if err != nil {
+			_ = os.RemoveAll(buildDir)
+			r.mu.Unlock()
+			return fmt.Errorf("invalid custom app icon: %w", err)
+		}
+		iconSourcePath = stagedPath
+	}
+
 	// Reset state and logger
 	r.logger.Clear()
 	r.masker.Clear()
@@ -222,12 +256,12 @@ func (r *Runner) StartBuild(req *BuildRequest, keystorePath string) error {
 	r.mu.Unlock()
 
 	// Run build asynchronously
-	go r.executePipeline(ctx, req, buildDir, keystorePath)
+	go r.executePipeline(ctx, req, buildDir, keystorePath, iconSourcePath)
 
 	return nil
 }
 
-func (r *Runner) executePipeline(ctx context.Context, req *BuildRequest, buildDir string, keystorePath string) {
+func (r *Runner) executePipeline(ctx context.Context, req *BuildRequest, buildDir string, keystorePath string, iconSourcePath string) {
 	defer func() {
 		r.mu.Lock()
 		if r.currentBuild.Status != "done" && r.currentBuild.Status != "cancelled" && r.currentBuild.Status != "failed" {
@@ -291,6 +325,33 @@ func (r *Runner) executePipeline(ctx context.Context, req *BuildRequest, buildDi
 	r.mu.Unlock()
 
 	r.logger.Append(fmt.Sprintf("[Detector] Detected project type: %s", detection.Type))
+
+	// Step 2b: Apply Custom App Icon (if uploaded)
+	if iconSourcePath != "" {
+		r.logger.Append("\n--- Step 2b: Applying Custom App Icon ---")
+		_, iconErr := icon.InjectIntoProject(
+			detection.BuildDir,
+			detection.Type == ProjectTypeFlutter,
+			icon.InjectConfig{
+				SourceImagePath: iconSourcePath,
+				WorkDir:         filepath.Join(buildDir, "icon", "generated"),
+				CropMode:        req.IconCropMode,
+				FitBgColor:      req.IconFitBgColor,
+				BgColor:         req.IconBgColor,
+			},
+			func(msg string) {
+				r.logger.Append(msg)
+			},
+		)
+		if iconErr != nil {
+			if req.IconFallback {
+				r.logger.Append(fmt.Sprintf("[Icon] Warning: Custom icon injection failed (%v). Falling back to project's original icon as requested.", iconErr))
+			} else {
+				r.failBuild(fmt.Sprintf("Custom icon injection failed: %v", iconErr))
+				return
+			}
+		}
+	}
 
 	// Step 3: Run Build
 	r.logger.Append("\n--- Step 3: Executing Build ---")
@@ -724,6 +785,9 @@ func (r *Runner) CleanupCurrent() error {
 	if r.activeDir != "" {
 		_ = os.RemoveAll(r.activeDir)
 		r.activeDir = ""
+	}
+	if r.iconStore != nil {
+		_ = r.iconStore.CleanupAll()
 	}
 	r.outputApkPath = ""
 	r.currentBuild.HasApk = false

@@ -2,7 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
-import { SystemStatus, BuildStatus, BuildRequest, KeystoreDetails, KeystoreGenerateRequest } from '../models/types';
+import { SystemStatus, BuildStatus, BuildRequest, KeystoreDetails, KeystoreGenerateRequest, UploadedIconResponse } from '../models/types';
 
 @Injectable({
   providedIn: 'root'
@@ -88,6 +88,20 @@ export class ApiService {
     const formData = new FormData();
     formData.append('keystore', file, file.name);
     return this.http.post<{ id: string; filename: string; message: string }>('/api/keystore/upload', formData, {
+      headers: this.getAuthHeaders()
+    });
+  }
+
+  uploadAppIcon(file: File): Observable<UploadedIconResponse> {
+    const formData = new FormData();
+    formData.append('icon', file, file.name);
+    return this.http.post<UploadedIconResponse>('/api/build/icon', formData, {
+      headers: this.getAuthHeaders()
+    });
+  }
+
+  deleteAppIcon(id: string): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`/api/build/icon/${encodeURIComponent(id)}`, {
       headers: this.getAuthHeaders()
     });
   }

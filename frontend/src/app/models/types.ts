@@ -38,6 +38,31 @@ export interface BuildRequest {
   keystore_alias?: string;
   store_password?: string;
   key_password?: string;
+  icon_id?: string;
+  icon_crop_mode?: 'crop' | 'fit';
+  icon_fit_bg_color?: string;
+  icon_bg_color?: string;
+  icon_fallback?: boolean;
+}
+
+export interface UploadedIconResponse {
+  id: string;
+  filename: string;
+  content_type: string;
+  width: number;
+  height: number;
+  size: number;
+  message: string;
+}
+
+export interface CustomIconSelection {
+  useCustom: boolean;
+  iconId: string;
+  cropMode: 'crop' | 'fit';
+  fitBgColor: string;
+  bgColor: string;
+  fallbackToOriginal: boolean;
+  isUploading: boolean;
 }
 
 export interface KeystoreDetails {

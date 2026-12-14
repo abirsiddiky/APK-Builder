@@ -3,13 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
-import { BuildRequest } from '../../models/types';
+import { BuildRequest, CustomIconSelection } from '../../models/types';
 import { KeystoreModalComponent, SelectedKeystore } from '../keystore-modal/keystore-modal.component';
+import { AppIconPickerComponent } from '../app-icon-picker/app-icon-picker.component';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, KeystoreModalComponent],
+  imports: [CommonModule, FormsModule, KeystoreModalComponent, AppIconPickerComponent],
   template: `
     <div class="home-container">
       <div class="setup-card">
@@ -228,11 +229,14 @@ import { KeystoreModalComponent, SelectedKeystore } from '../keystore-modal/keys
             </div>
           }
 
+          <!-- Custom App Icon (Optional) -->
+          <app-icon-picker (selectionChange)="onIconSelectionChange($event)"></app-icon-picker>
+
           <!-- Submit Button -->
           <button
             type="submit"
             class="btn-launch"
-            [disabled]="isStarting() || !form.repo_url.trim() || (form.build_type === 'release' && !selectedKeystore())"
+            [disabled]="isStarting() || iconSelection().isUploading || !form.repo_url.trim() || (form.build_type === 'release' && !selectedKeystore())"
           >
             @if (isStarting()) {
               <span class="spinner"></span>
@@ -642,6 +646,15 @@ export class HomeComponent implements OnInit {
   showToken = signal(false);
   isKeystoreModalOpen = signal(false);
   selectedKeystore = signal<SelectedKeystore | null>(null);
+  iconSelection = signal<CustomIconSelection>({
+    useCustom: false,
+    iconId: '',
+    cropMode: 'crop',
+    fitBgColor: '#FFFFFF',
+    bgColor: '#FFFFFF',
+    fallbackToOriginal: false,
+    isUploading: false
+  });
 
   form: BuildRequest = {
     repo_url: '',
@@ -663,6 +676,10 @@ export class HomeComponent implements OnInit {
 
   onKeystoreSelected(ks: SelectedKeystore): void {
     this.selectedKeystore.set(ks);
+  }
+
+  onIconSelectionChange(sel: CustomIconSelection): void {
+    this.iconSelection.set(sel);
   }
 
   goToBuild(): void {
@@ -693,10 +710,30 @@ export class HomeComponent implements OnInit {
       this.form.key_password = ks.keyPassword;
     }
 
+    const payload: BuildRequest = {
+      ...this.form,
+      repo_url: trimmedUrl
+    };
+
+    const iconSel = this.iconSelection();
+    if (iconSel.useCustom && iconSel.iconId) {
+      payload.icon_id = iconSel.iconId;
+      payload.icon_crop_mode = iconSel.cropMode;
+      payload.icon_fit_bg_color = iconSel.fitBgColor;
+      payload.icon_bg_color = iconSel.bgColor;
+      payload.icon_fallback = iconSel.fallbackToOriginal;
+    } else {
+      delete payload.icon_id;
+      delete payload.icon_crop_mode;
+      delete payload.icon_fit_bg_color;
+      delete payload.icon_bg_color;
+      delete payload.icon_fallback;
+    }
+
     this.isStarting.set(true);
     this.errorMessage.set('');
 
-    this.api.startBuild(this.form).subscribe({
+    this.api.startBuild(payload).subscribe({
       next: () => {
         this.isStarting.set(false);
         this.router.navigate(['/build']);

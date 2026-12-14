@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"apkbuilder/internal/builder"
@@ -33,7 +34,11 @@ func (h *Handlers) HandleBuildStart(c *gin.Context) {
 	}
 
 	if err := h.runner.StartBuild(&req, keystorePath); err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		statusCode := http.StatusBadRequest
+		if strings.Contains(err.Error(), "already in progress") {
+			statusCode = http.StatusConflict
+		}
+		c.JSON(statusCode, gin.H{"error": err.Error()})
 		return
 	}
 

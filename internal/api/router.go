@@ -6,6 +6,7 @@ import (
 
 	"apkbuilder/internal/auth"
 	"apkbuilder/internal/builder"
+	"apkbuilder/internal/icon"
 	"apkbuilder/internal/keystore"
 	"apkbuilder/web"
 
@@ -16,6 +17,7 @@ type Handlers struct {
 	tokenManager *auth.TokenManager
 	rateLimiter  *auth.RateLimiter
 	keystoreMgr  *keystore.Manager
+	iconStore    *icon.Store
 	runner       *builder.Runner
 	sysTracker   *SystemTracker
 }
@@ -24,6 +26,7 @@ func SetupRouter(
 	tm *auth.TokenManager,
 	rl *auth.RateLimiter,
 	km *keystore.Manager,
+	is *icon.Store,
 	runner *builder.Runner,
 	st *SystemTracker,
 ) (*gin.Engine, error) {
@@ -39,6 +42,7 @@ func SetupRouter(
 		tokenManager: tm,
 		rateLimiter:  rl,
 		keystoreMgr:  km,
+		iconStore:    is,
 		runner:       runner,
 		sysTracker:   st,
 	}
@@ -66,6 +70,8 @@ func SetupRouter(
 			protected.POST("/keystore/upload", handlers.HandleKeystoreUpload)
 
 			// Build
+			protected.POST("/build/icon", handlers.HandleIconUpload)
+			protected.DELETE("/build/icon/:id", handlers.HandleIconDelete)
 			protected.POST("/build/start", handlers.HandleBuildStart)
 			protected.GET("/build/status", handlers.HandleBuildStatus)
 			protected.GET("/build/logs", handlers.HandleBuildLogsSSE)
