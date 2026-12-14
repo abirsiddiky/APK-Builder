@@ -1,0 +1,165 @@
+/* ============================================================================
+ * APK Builder Design Tokens
+ * Single source of truth for neutral graphite ramp, burnt signal orange accent,
+ * semantic states, 4px spacing scale, 2-6px corner radii, and type scale.
+ * ============================================================================ */
+
+:root {
+  /* Typography */
+  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type Scale */
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.8125rem;    /* 13px */
+  --text-base: 0.875rem;   /* 14px */
+  --text-md: 1rem;         /* 16px */
+  --text-lg: 1.25rem;      /* 20px */
+  --text-xl: 1.5rem;       /* 24px */
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+
+  /* 4px Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Corner Radii (utilitarian 2-6px) */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  /* Layout */
+  --container-max: 1040px;
+  --container-narrow: 760px;
+  --header-height: 52px;
+  --touch-min: 44px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+
+  /* Z-index layers */
+  --z-sticky: 40;
+  --z-modal: 100;
+  --z-fullscreen: 200;
+
+  /* Default to Dark Theme tokens (overridden by [data-theme="light"]) */
+  color-scheme: dark;
+
+  --bg-canvas: #0e0f11;
+  --bg-surface: #141518;
+  --bg-subtle: #1b1d21;
+  --bg-hover: #23262c;
+  --bg-active: #2b2f37;
+  --bg-terminal: #0a0b0d;
+  --bg-terminal-bar: #13151a;
+
+  --border-subtle: #262930;
+  --border-strong: #363a44;
+
+  --text-primary: #f1f2f4;
+  --text-secondary: #a8adb8;
+  --text-muted: #8f96a6;
+
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --accent-ink: #0c0a09;
+  --accent-text: #fb923c;
+  --accent-subtle: rgba(249, 115, 22, 0.12);
+  --accent-border: rgba(249, 115, 22, 0.45);
+
+  --focus-ring: #fb923c;
+  --focus-halo: rgba(249, 115, 22, 0.25);
+
+  --btn-disabled-bg: #23262c;
+  --btn-disabled-border: #363a44;
+  --btn-disabled-text: #8f96a6;
+
+  --sem-success: #34d399;
+  --sem-success-bg: #0e241c;
+  --sem-success-border: #1e4d3b;
+  --sem-success-text: #6ee7b7;
+
+  --sem-warning: #f59e0b;
+  --sem-warning-bg: #261c0b;
+  --sem-warning-border: #593f14;
+  --sem-warning-text: #fcd34d;
+
+  --sem-error: #f87171;
+  --sem-error-bg: #291315;
+  --sem-error-border: #5c2429;
+  --sem-error-text: #fca5a5;
+
+  --sem-info: #93c5fd;
+  --sem-info-bg: #131f33;
+  --sem-info-border: #253c61;
+  --sem-info-text: #bfdbfe;
+
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --backdrop-bg: rgba(8, 9, 11, 0.72);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-canvas: #f4f4f5;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f7f7f8;
+  --bg-hover: #ececef;
+  --bg-active: #e2e3e7;
+  --bg-terminal: #16181d;
+  --bg-terminal-bar: #20232a;
+
+  --border-subtle: #e2e4e8;
+  --border-strong: #c7cbd3;
+
+  --text-primary: #111318;
+  --text-secondary: #454a54;
+  --text-muted: #5d6370;
+
+  --accent: #c2410c;
+  --accent-hover: #9a3412;
+  --accent-ink: #ffffff;
+  --accent-text: #c2410c;
+  --accent-subtle: rgba(194, 65, 12, 0.08);
+  --accent-border: rgba(194, 65, 12, 0.35);
+
+  --focus-ring: #c2410c;
+  --focus-halo: rgba(194, 65, 12, 0.22);
+
+  --btn-disabled-bg: #e5e7eb;
+  --btn-disabled-border: #d4d7de;
+  --btn-disabled-text: #5d6370;
+
+  --sem-success: #15803d;
+  --sem-success-bg: #f0fdf4;
+  --sem-success-border: #86efac;
+  --sem-success-text: #166534;
+
+  --sem-warning: #b45309;
+  --sem-warning-bg: #fffbeb;
+  --sem-warning-border: #fcd34d;
+  --sem-warning-text: #92400e;
+
+  --sem-error: #b91c1c;
+  --sem-error-bg: #fef2f2;
+  --sem-error-border: #fca5a5;
+  --sem-error-text: #991b1b;
+
+  --sem-info: #1d4ed8;
+  --sem-info-bg: #eff6ff;
+  --sem-info-border: #93c5fd;
+  --sem-info-text: #1e40af;
+
+  --shadow-modal: 0 12px 32px rgba(17, 19, 24, 0.16);
+  --backdrop-bg: rgba(17, 19, 24, 0.45);
+}

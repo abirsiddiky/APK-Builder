@@ -1,509 +1,753 @@
 import { Component, inject, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { BuildStatus } from '../../models/types';
 import { TerminalComponent } from '../terminal/terminal.component';
+import { computeSha256Hex } from '../../utils/sha256';
 
 @Component({
   selector: 'app-build',
   standalone: true,
-  imports: [CommonModule, TerminalComponent],
+  imports: [CommonModule, RouterLink, TerminalComponent],
   template: `
-    <div class="build-page-container">
-      <div class="build-header">
-        <div class="header-left">
-          <button class="btn-back" (click)="goHome()" title="Back to Build Setup">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="19" y1="12" x2="5" y2="12"></line>
-              <polyline points="12 19 5 12 12 5"></polyline>
-            </svg>
-            <span>Setup</span>
-          </button>
+    <div class="build-wrap">
+      <!-- Initial Loading Skeleton -->
+      @if (isInitialLoad()) {
+        <div class="skeleton-head" aria-busy="true" aria-label="Loading build status">
+          <span class="skeleton sk-title"></span>
+          <span class="skeleton sk-chip"></span>
+        </div>
+      } @else if (!api.currentBuild() || api.currentBuild()?.status === 'idle') {
+        <!-- Empty State -->
+        <section class="empty-state" aria-labelledby="empty-build-title">
+          <h1 id="empty-build-title">No build running</h1>
+          <p>Start a debug or signed release build from a Git repository to stream logs and download an APK.</p>
+          <a routerLink="/" class="btn-primary">New build</a>
+        </section>
+      } @else if (api.currentBuild(); as b) {
+        <!-- Top Pipeline Header -->
+        <header class="build-head">
+          <div class="head-left">
+            <a routerLink="/" class="back-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              <span>New build</span>
+            </a>
 
-          <div class="build-meta">
-            <h1>Android Build Pipeline</h1>
-            @if (api.currentBuild(); as b) {
-              <div class="repo-subtitle code-font">
-                <span>{{ b.repo_url }}</span>
+            <div class="head-meta">
+              <h1 class="repo-title mono" [title]="b.repo_url">{{ b.repo_url }}</h1>
+              <div class="meta-line mono">
                 @if (b.branch) {
-                  <span class="branch-tag">&#64;{{ b.branch }}</span>
+                  <span>branch={{ b.branch }}</span>
+                  <span aria-hidden="true">·</span>
+                }
+                <span>type={{ b.build_type }}</span>
+                @if (b.project_type && b.project_type !== 'unknown') {
+                  <span aria-hidden="true">·</span>
+                  <span>target={{ b.project_type === 'flutter' ? 'flutter' : 'android-gradle' }}</span>
                 }
               </div>
-            }
+            </div>
           </div>
-        </div>
 
-        <!-- Status Chip & Elapsed Time -->
-        <div class="header-right">
-          @if (api.currentBuild(); as b) {
-            <div class="status-chip" [ngClass]="'status-' + b.status">
+          <!-- Status Chip + Elapsed Time (accessible aria-live) -->
+          <div class="head-status" aria-live="polite">
+            <div class="status-chip" [ngClass]="'st-' + b.status" data-testid="build-status-chip">
               @if (b.status === 'cloning' || b.status === 'building' || b.status === 'signing') {
-                <span class="status-dot pulse-anim"></span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polyline>
+                </svg>
               } @else if (b.status === 'done') {
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
               } @else if (b.status === 'failed') {
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="15" y1="9" x2="9" y2="15"></line>
-                  <line x1="9" y1="9" x2="15" y2="15"></line>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              } @else {
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="1"></rect>
                 </svg>
               }
-              <span class="status-name">{{ getStatusLabel(b.status) }}</span>
+              <span>{{ getStatusLabel(b.status) }}</span>
             </div>
 
-            <div class="timer-chip code-font">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-              </svg>
-              <span>{{ formattedElapsed() }}</span>
+            <div class="elapsed-chip mono tabular" aria-label="Elapsed build time" data-testid="build-elapsed">
+              {{ formattedElapsed() }}
             </div>
-          }
-        </div>
-      </div>
-
-      <!-- Detail Pills -->
-      @if (api.currentBuild(); as b) {
-        <div class="meta-pills">
-          <div class="pill">
-            <span class="pill-label">Type:</span>
-            <span class="pill-val capitalize">{{ b.build_type }}</span>
           </div>
+        </header>
 
-          @if (b.project_type && b.project_type !== 'unknown') {
-            <div class="pill">
-              <span class="pill-label">Target:</span>
-              <span class="pill-val">{{ b.project_type === 'flutter' ? 'Flutter' : 'Android Gradle' }}</span>
-            </div>
-          }
+        @if (isBuilding()) {
+          <span class="inline-progress" role="progressbar" aria-label="Build in progress"></span>
+        }
 
-          @if (b.apk_size > 0) {
-            <div class="pill highlight">
-              <span class="pill-label">Artifact:</span>
-              <span class="pill-val">{{ b.apk_filename }} ({{ (b.apk_size / (1024 * 1024)).toFixed(2) }} MB)</span>
-            </div>
-          }
-        </div>
-
+        <!-- Build Error Callout -->
         @if (b.error) {
-          <div class="error-banner">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <div class="callout callout-error" role="alert">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
               <circle cx="12" cy="12" r="10"></circle>
               <line x1="12" y1="8" x2="12" y2="12"></line>
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
-            <div class="error-text">
-              <strong>Build Encountered an Error:</strong>
-              <p>{{ b.error }}</p>
+            <div class="callout-copy">
+              <strong>Build failed</strong>
+              <p class="mono">{{ b.error }}</p>
             </div>
           </div>
         }
-      }
 
-      <!-- Terminal Output Window (xterm.js) -->
-      <app-terminal></app-terminal>
+        <!-- Post-Build APK Artifact Download Panel -->
+        @if (b.status === 'done' && b.has_apk) {
+          <section class="artifact-panel" aria-labelledby="artifact-heading" data-testid="apk-artifact-panel">
+            <div class="artifact-info">
+              <div class="artifact-head">
+                <h2 id="artifact-heading">Build artifact ready</h2>
+                <span class="artifact-size mono tabular">{{ formatSize(b.apk_size) }}</span>
+              </div>
 
-      <!-- Bottom Pipeline Action Controls -->
-      <div class="actions-panel">
-        <div class="actions-left">
-          @if (isBuilding()) {
-            <button class="btn-cancel" (click)="onCancel()" [disabled]="isCancelling()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-              </svg>
-              <span>{{ isCancelling() ? 'Cancelling...' : 'Cancel Build' }}</span>
+              <dl class="artifact-meta mono">
+                <div class="meta-row">
+                  <dt>File</dt>
+                  <dd>{{ b.apk_filename }}</dd>
+                </div>
+                <div class="meta-row">
+                  <dt>SHA-256</dt>
+                  <dd class="sha-cell">
+                    @if (isHashing()) {
+                      <span class="skeleton sha-skeleton" aria-label="Computing SHA-256 checksum"></span>
+                    } @else if (apkSha256()) {
+                      <span class="sha-value" [title]="apkSha256()" data-testid="apk-sha256">{{ apkSha256() }}</span>
+                      <button
+                        type="button"
+                        class="btn-copy-sha"
+                        (click)="copySha256()"
+                        [attr.aria-label]="shaCopied() ? 'SHA-256 copied' : 'Copy SHA-256 checksum'"
+                      >
+                        {{ shaCopied() ? 'Copied' : 'Copy' }}
+                      </button>
+                    } @else {
+                      <span class="sha-unavailable">Unavailable</span>
+                    }
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="artifact-action">
+              <a
+                [href]="cachedApkBlobUrl() || api.getDownloadApkUrl()"
+                [attr.download]="b.apk_filename || 'app.apk'"
+                class="btn-download-apk"
+                data-testid="download-apk-btn"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Download APK</span>
+              </a>
+            </div>
+          </section>
+
+          <!-- Impossible-to-miss, tasteful solid Post-Build VPS Billing Callout -->
+          <aside class="billing-callout" role="note" aria-label="VPS billing reminder" data-testid="vps-delete-callout">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <div class="callout-copy">
+              <strong>Delete your VPS now — hourly billing continues while it runs</strong>
+              <p>
+                Once you have downloaded your APK (and backed up any generated keystore), destroy this server from your cloud provider dashboard so charges stop.
+              </p>
+            </div>
+          </aside>
+        }
+
+        <!-- Terminal Window Centerpiece -->
+        <app-terminal></app-terminal>
+
+        <!-- Action Controls Bar -->
+        <div class="actions-bar">
+          <div class="actions-left">
+            @if (isBuilding()) {
+              <button
+                type="button"
+                class="btn-danger"
+                (click)="onCancel()"
+                [disabled]="isCancelling()"
+              >
+                {{ isCancelling() ? 'Cancelling…' : 'Cancel build' }}
+              </button>
+            }
+
+            <button
+              type="button"
+              class="btn-secondary"
+              (click)="onCleanup()"
+              [disabled]="isBuilding() || isCleaning()"
+            >
+              @if (isCleaning()) {
+                <span>Wiping…</span>
+              } @else if (cleanedNotice()) {
+                <span>Artifacts wiped</span>
+              } @else {
+                <span>Wipe temp artifacts</span>
+              }
             </button>
-          }
+          </div>
 
-          <button class="btn-cleanup" (click)="onCleanup()" [disabled]="isBuilding()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-            <span class="btn-label-desktop">Wipe Temp Artifacts</span>
-            <span class="btn-label-mobile">Wipe Artifacts</span>
-          </button>
+          <div class="actions-right">
+            <button
+              type="button"
+              [class]="(b.status === 'done' && b.has_apk) ? 'btn-secondary' : 'btn-primary'"
+              (click)="goHome()"
+            >
+              New build
+            </button>
+          </div>
         </div>
-
-        <div class="actions-right">
-          @if (api.currentBuild()?.has_apk) {
-            <a [href]="api.getDownloadApkUrl()" download class="btn-download-apk">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              <span>Download APK ({{ (api.currentBuild()!.apk_size / (1024 * 1024)).toFixed(1) }} MB)</span>
-            </a>
-          }
-
-          <button class="btn-new-build" (click)="goHome()">
-            <span>New Build</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-          </button>
-        </div>
-      </div>
+      }
     </div>
   `,
   styles: [`
-    .build-page-container {
-      max-width: 1100px;
+    .build-wrap {
+      max-width: var(--container-max);
       margin: 0 auto;
-      padding: 24px 20px 48px;
+      padding: var(--space-5) var(--space-5) var(--space-10);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: var(--space-4);
     }
 
-    .build-header {
+    .skeleton-head {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      align-items: center;
+      gap: var(--space-4);
+      padding: var(--space-4);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .sk-title {
+      width: 260px;
+      height: 20px;
+    }
+
+    .sk-chip {
+      width: 110px;
+      height: 28px;
+    }
+
+    .empty-state {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: var(--space-8) var(--space-6);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-3);
+    }
+
+    .empty-state h1 {
+      font-size: var(--text-lg);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .empty-state p {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      max-width: 52ch;
+    }
+
+    /* Header */
+    .build-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding: var(--space-4);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
       flex-wrap: wrap;
     }
 
-    .header-left {
+    .head-left {
       display: flex;
-      align-items: center;
-      gap: 14px;
+      align-items: flex-start;
+      gap: var(--space-3);
+      min-width: 0;
+      flex: 1;
     }
 
-    .btn-back {
-      padding: 8px 12px;
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      height: 36px;
+      padding: 0 var(--space-3);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
-      color: var(--text-muted);
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .btn-back:hover {
-      color: var(--text-main);
-      border-color: var(--border-muted);
+    .back-link:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
     }
 
-    .build-meta h1 {
-      font-size: 1.35rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text-main);
-    }
-
-    .repo-subtitle {
-      font-size: 0.8rem;
-      color: var(--text-muted);
+    .head-meta {
       display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 2px;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
     }
 
-    .branch-tag {
-      color: var(--accent-primary);
+    .repo-title {
+      font-size: var(--text-sm);
       font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .header-right {
+    .meta-line {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: var(--space-2);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .head-status {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-shrink: 0;
     }
 
     .status-chip {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: var(--radius-pill);
-      font-size: 0.85rem;
-      font-weight: 600;
-      text-transform: capitalize;
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-    }
-
-    .status-cloning {
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #7dd3fc;
-    }
-    .status-cloning .status-dot { background: #38bdf8; }
-
-    .status-building {
-      background: var(--status-amber-bg);
-      border: 1px solid var(--status-amber-border);
-      color: #fcd34d;
-    }
-    .status-building .status-dot { background: #f59e0b; }
-
-    .status-signing {
-      background: var(--status-purple-bg);
-      border: 1px solid var(--status-purple-border);
-      color: #d8b4fe;
-    }
-    .status-signing .status-dot { background: #a855f7; }
-
-    .status-done {
-      background: var(--status-emerald-bg);
-      border: 1px solid var(--status-emerald-border);
-      color: #6ee7b7;
-    }
-
-    .status-failed {
-      background: var(--status-rose-bg);
-      border: 1px solid var(--status-rose-border);
-      color: #fca5a5;
-    }
-
-    .status-cancelled {
-      background: rgba(100, 116, 139, 0.15);
-      border: 1px solid rgba(100, 116, 139, 0.35);
-      color: #94a3b8;
-    }
-
-    .timer-chip {
-      display: flex;
-      align-items: center;
       gap: 6px;
-      padding: 6px 12px;
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-pill);
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-
-    .meta-pills {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .pill {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      padding: 4px 10px;
+      height: 32px;
+      padding: 0 var(--space-3);
       border-radius: var(--radius-sm);
-      font-size: 0.78rem;
-    }
-
-    .pill.highlight {
-      background: var(--status-emerald-bg);
-      border-color: var(--status-emerald-border);
-      color: #a7f3d0;
-    }
-
-    .pill-label {
-      color: var(--text-dim);
-    }
-
-    .pill-val {
+      font-size: var(--text-xs);
       font-weight: 600;
-      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      white-space: nowrap;
     }
 
-    .error-banner {
+    .st-cloning,
+    .st-building,
+    .st-signing {
+      background: var(--accent-subtle);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+
+    .st-done {
+      background: var(--sem-success-bg);
+      border-color: var(--sem-success-border);
+      color: var(--sem-success-text);
+    }
+
+    .st-failed {
+      background: var(--sem-error-bg);
+      border-color: var(--sem-error-border);
+      color: var(--sem-error-text);
+    }
+
+    .st-cancelled {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+      color: var(--text-secondary);
+    }
+
+    .elapsed-chip {
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 var(--space-3);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+    }
+
+    /* Callouts */
+    .callout {
       display: flex;
       align-items: flex-start;
-      gap: 12px;
-      padding: 14px 16px;
-      background: var(--status-rose-bg);
-      border: 1px solid var(--status-rose-border);
-      border-radius: var(--radius-md);
-      color: #fca5a5;
-      font-size: 0.85rem;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
     }
 
-    .error-banner svg {
+    .callout svg {
       flex-shrink: 0;
-      color: #ef4444;
       margin-top: 2px;
     }
 
-    .error-text strong {
-      display: block;
-      color: #fecaca;
-      margin-bottom: 2px;
+    .callout-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
     }
 
-    .actions-panel {
+    .callout-copy strong {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .callout-error {
+      background: var(--sem-error-bg);
+      border: 1px solid var(--sem-error-border);
+      border-left: 3px solid var(--sem-error);
+      color: var(--sem-error-text);
+    }
+
+    .callout-error p {
+      font-size: var(--text-xs);
+      word-break: break-word;
+    }
+
+    /* APK Artifact Panel */
+    .artifact-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--sem-success-border);
+      border-left: 3px solid var(--sem-success);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-4);
       flex-wrap: wrap;
-      margin-top: 6px;
     }
 
-    .actions-left, .actions-right {
+    .artifact-info {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      min-width: 0;
+      flex: 1;
+    }
+
+    .artifact-head {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: var(--space-3);
+      flex-wrap: wrap;
     }
 
-    .btn-label-desktop {
-      display: inline;
-    }
-
-    .btn-label-mobile {
-      display: none;
-    }
-
-    .btn-cancel,
-    .btn-cleanup,
-    .btn-download-apk,
-    .btn-new-build {
-      box-sizing: border-box;
-      height: 42px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      font-size: 0.85rem;
+    .artifact-head h2 {
+      font-size: var(--text-base);
       font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .artifact-size {
+      font-size: var(--text-xs);
+      color: var(--sem-success-text);
+      background: var(--sem-success-bg);
+      border: 1px solid var(--sem-success-border);
+      border-radius: var(--radius-xs);
+      padding: 1px 6px;
+    }
+
+    .artifact-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: var(--text-xs);
+    }
+
+    .meta-row {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: var(--space-2);
+      align-items: center;
+      min-width: 0;
+    }
+
+    .meta-row dt {
+      color: var(--text-muted);
+    }
+
+    .meta-row dd {
+      color: var(--text-primary);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
-      transition: all 0.15s ease;
     }
 
-    .btn-cancel {
-      padding: 0 16px;
-      background: var(--status-rose-bg);
-      border: 1px solid var(--status-rose-border);
-      color: #f87171;
-      border-radius: var(--radius-sm);
+    .sha-cell {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
     }
 
-    .btn-cancel:hover:not(:disabled) {
-      background: rgba(239, 68, 68, 0.25);
+    .sha-value {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-secondary);
     }
 
-    .btn-cleanup {
-      padding: 0 16px;
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-dim);
-      border-radius: var(--radius-sm);
+    .sha-skeleton {
+      display: inline-block;
+      width: 220px;
+      max-width: 100%;
+      height: 14px;
     }
 
-    .btn-cleanup:hover:not(:disabled) {
-      color: var(--text-main);
-      border-color: var(--border-muted);
+    .sha-unavailable {
+      color: var(--text-muted);
     }
 
-    .btn-cleanup:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
+    .btn-copy-sha {
+      height: 26px;
+      padding: 0 var(--space-2);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xs);
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .btn-copy-sha:hover {
+      background: var(--bg-hover);
+    }
+
+    .artifact-action {
+      flex-shrink: 0;
     }
 
     .btn-download-apk {
-      padding: 0 20px;
-      background: #10b981;
-      color: #022c22;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      height: var(--touch-min);
+      padding: 0 var(--space-5);
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+      font-size: var(--text-base);
       border-radius: var(--radius-sm);
       text-decoration: none;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+      white-space: nowrap;
     }
 
     .btn-download-apk:hover {
-      background: #059669;
+      background: var(--accent-hover);
     }
 
-    .btn-new-build {
-      padding: 0 18px;
-      background: var(--accent-primary);
-      color: #031422;
+    /* Post-Build VPS Billing Callout */
+    .billing-callout {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      padding: var(--space-4);
+      background: var(--sem-warning-bg);
+      border: 1px solid var(--sem-warning-border);
+      border-left: 4px solid var(--sem-warning);
       border-radius: var(--radius-sm);
+      color: var(--sem-warning-text);
+      font-size: var(--text-sm);
     }
 
-    .btn-new-build:hover {
-      background: var(--accent-primary-hover);
+    .billing-callout svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--sem-warning);
     }
 
-    @media (max-width: 600px) {
-      .build-page-container {
-        padding: 16px 14px 40px;
+    /* Bottom Actions Bar */
+    .actions-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .actions-left,
+    .actions-right {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger {
+      height: var(--touch-min);
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-hover);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.45;
+    }
+
+    .btn-danger {
+      background: var(--sem-error-bg);
+      border: 1px solid var(--sem-error-border);
+      color: var(--sem-error-text);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+
+    .btn-danger:disabled {
+      opacity: 0.45;
+    }
+
+    @media (max-width: 640px) {
+      .build-wrap {
+        padding: var(--space-4) var(--space-3) var(--space-8);
       }
 
-      .btn-label-desktop {
-        display: none;
+      .build-head {
+        padding: var(--space-3);
+        gap: var(--space-3);
       }
 
-      .btn-label-mobile {
-        display: inline;
+      .head-left {
+        width: 100%;
+        flex-direction: column;
+        gap: var(--space-2);
       }
 
-      .actions-panel {
+      .back-link {
+        height: var(--touch-min);
+      }
+
+      .head-status {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .artifact-panel {
         flex-direction: column;
         align-items: stretch;
-        gap: 10px;
-        margin-top: 10px;
+      }
+
+      .artifact-action,
+      .btn-download-apk {
+        width: 100%;
+      }
+
+      .btn-copy-sha {
+        height: 36px;
+        padding: 0 var(--space-3);
+      }
+
+      .actions-bar {
+        flex-direction: column;
+        align-items: stretch;
       }
 
       .actions-left {
         width: 100%;
-        display: flex;
-        align-items: stretch;
-        gap: 10px;
       }
 
       .actions-left button {
         flex: 1 1 0;
         min-width: 0;
-        height: 44px;
-        padding: 0 8px;
-        font-size: 0.82rem;
+        padding: 0 var(--space-2);
       }
 
-      .actions-right {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 10px;
-      }
-
-      .actions-right a,
+      .actions-right,
       .actions-right button {
         width: 100%;
-        height: 44px;
-        font-size: 0.85rem;
       }
     }
   `]
 })
 export class BuildComponent implements OnInit, OnDestroy {
   readonly api = inject(ApiService);
-  private router = inject(Router);
+  private readonly router = inject(Router);
 
+  isInitialLoad = signal(true);
   isCancelling = signal(false);
+  isCleaning = signal(false);
+  cleanedNotice = signal(false);
   formattedElapsed = signal('00:00');
-  private pollInterval: any = null;
-  private timerInterval: any = null;
+
+  apkSha256 = signal<string>('');
+  isHashing = signal(false);
+  shaCopied = signal(false);
+  cachedApkBlobUrl = signal<string | null>(null);
+
+  private hashedBuildId = '';
+  private pollInterval: ReturnType<typeof setInterval> | null = null;
+  private timerInterval: ReturnType<typeof setInterval> | null = null;
   private secondsCount = 0;
 
   ngOnInit(): void {
     this.refreshStatus();
 
-    // Poll status every 3 seconds to catch status transitions
     this.pollInterval = setInterval(() => {
       this.refreshStatus();
     }, 3000);
 
-    // Local tick timer
     this.timerInterval = setInterval(() => {
       if (this.isBuilding()) {
         this.secondsCount++;
@@ -515,17 +759,69 @@ export class BuildComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.pollInterval) clearInterval(this.pollInterval);
     if (this.timerInterval) clearInterval(this.timerInterval);
+    const url = this.cachedApkBlobUrl();
+    if (url) URL.revokeObjectURL(url);
   }
 
   private refreshStatus(): void {
     this.api.getBuildStatus().subscribe({
-      next: (status) => {
+      next: (status: BuildStatus) => {
+        this.isInitialLoad.set(false);
         if (status.duration_seconds >= 0) {
           this.secondsCount = status.duration_seconds;
           this.updateFormattedTime();
         }
+        if (status.status === 'done' && status.has_apk && status.id !== this.hashedBuildId) {
+          void this.computeApkChecksum(status.id);
+        }
+      },
+      error: () => {
+        this.isInitialLoad.set(false);
       }
     });
+  }
+
+  private async computeApkChecksum(buildId: string): Promise<void> {
+    this.hashedBuildId = buildId;
+    this.isHashing.set(true);
+    this.apkSha256.set('');
+
+    try {
+      const res = await fetch(this.api.getDownloadApkUrl());
+      if (!res.ok) {
+        this.isHashing.set(false);
+        return;
+      }
+      const buffer = await res.arrayBuffer();
+      const digest = await computeSha256Hex(buffer);
+      this.apkSha256.set(digest);
+
+      const prevUrl = this.cachedApkBlobUrl();
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      const blob = new Blob([buffer], { type: 'application/vnd.android.package-archive' });
+      this.cachedApkBlobUrl.set(URL.createObjectURL(blob));
+    } catch {
+      this.apkSha256.set('');
+    } finally {
+      this.isHashing.set(false);
+    }
+  }
+
+  copySha256(): void {
+    const val = this.apkSha256();
+    if (!val) return;
+    navigator.clipboard.writeText(val).then(() => {
+      this.shaCopied.set(true);
+      setTimeout(() => this.shaCopied.set(false), 2000);
+    });
+  }
+
+  formatSize(bytes: number): string {
+    if (!bytes || bytes <= 0) return '0 B';
+    if (bytes >= 1024 * 1024) {
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+    return `${Math.round(bytes / 1024)} KB`;
   }
 
   private updateFormattedTime(): void {
@@ -550,10 +846,10 @@ export class BuildComponent implements OnInit, OnDestroy {
 
   getStatusLabel(status: string): string {
     switch (status) {
-      case 'cloning': return 'Cloning Repo';
-      case 'building': return 'Compiling Code';
-      case 'signing': return 'Signing APK';
-      case 'done': return 'Completed';
+      case 'cloning': return 'Cloning';
+      case 'building': return 'Building';
+      case 'signing': return 'Signing';
+      case 'done': return 'Done';
       case 'failed': return 'Failed';
       case 'cancelled': return 'Cancelled';
       default: return status;
@@ -567,23 +863,28 @@ export class BuildComponent implements OnInit, OnDestroy {
   onCancel(): void {
     this.isCancelling.set(true);
     this.api.cancelBuild().subscribe({
-      next: () => {
-        this.isCancelling.set(false);
-      },
-      error: (err) => {
-        this.isCancelling.set(false);
-        console.error('Failed to cancel build', err);
-      }
+      next: () => this.isCancelling.set(false),
+      error: () => this.isCancelling.set(false)
     });
   }
 
   onCleanup(): void {
+    this.isCleaning.set(true);
     this.api.cleanupBuild().subscribe({
       next: () => {
+        this.isCleaning.set(false);
+        this.cleanedNotice.set(true);
+        this.apkSha256.set('');
+        const prevUrl = this.cachedApkBlobUrl();
+        if (prevUrl) {
+          URL.revokeObjectURL(prevUrl);
+          this.cachedApkBlobUrl.set(null);
+        }
         this.api.refreshSystemStatus();
+        setTimeout(() => this.cleanedNotice.set(false), 3000);
       },
-      error: (err) => {
-        console.error('Cleanup failed', err);
+      error: () => {
+        this.isCleaning.set(false);
       }
     });
   }

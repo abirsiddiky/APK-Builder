@@ -1,302 +1,402 @@
 import { Component, inject, OnInit, OnDestroy, signal, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ApiService } from '../../services/api.service';
+import { ThemeService } from '../../services/theme.service';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink, RouterLinkActive],
   template: `
-    <header class="navbar-wrapper">
-      <div class="navbar-container">
-        <div class="brand" (click)="goHome()">
-          <div class="logo-box">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <a routerLink="/" class="brand" aria-label="APK Builder home">
+            <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" fill="currentColor"></rect>
+              <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.5"></rect>
+              <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.5"></rect>
+              <rect x="9" y="9" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.5"></rect>
             </svg>
-          </div>
-          <div class="brand-text">
-            <span class="title">APK Builder</span>
-            <span class="tag">Linux VPS</span>
-          </div>
+            <span class="brand-name">APK Builder</span>
+          </a>
+
+          <nav class="primary-nav" aria-label="Primary navigation">
+            <a
+              routerLink="/"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              class="nav-link"
+            >
+              New build
+            </a>
+            <a
+              routerLink="/build"
+              routerLinkActive="active"
+              class="nav-link"
+            >
+              Build log
+              @if (hasActiveBuild()) {
+                <span class="live-indicator" aria-label="Build in progress"></span>
+              }
+            </a>
+          </nav>
         </div>
 
-        <div class="nav-actions">
-          @if (api.systemStatus(); as sys) {
-            <div class="uptime-badge" title="Server Uptime (Billing cost hint)">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
+        <div class="topbar-actions">
+          <button
+            type="button"
+            class="icon-btn"
+            (click)="theme.toggle()"
+            [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+            [title]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+            data-testid="theme-toggle"
+          >
+            @if (theme.theme() === 'dark') {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
               </svg>
-              <span class="uptime-label-desktop">Uptime:&nbsp;</span>
-              <span class="uptime-val">{{ displayUptime() }}</span>
-            </div>
-          }
+            } @else {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            }
+          </button>
 
-          <button class="btn-logout" (click)="onLogout()" title="Log out from current session">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <button
+            type="button"
+            class="btn-signout"
+            (click)="onLogout()"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
               <polyline points="16 17 21 12 16 7"></polyline>
               <line x1="21" y1="12" x2="9" y2="12"></line>
             </svg>
-            <span class="logout-text">Exit</span>
+            <span class="signout-label">Sign out</span>
           </button>
         </div>
       </div>
 
-      <!-- Idle Warning Banner -->
-      @if (api.systemStatus()?.is_idle_warning) {
-        <div class="banner banner-warning">
-          <div class="banner-content">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-              <line x1="12" y1="9" x2="12" y2="13"></line>
-              <line x1="12" y1="17" x2="12.01" y2="17"></line>
-            </svg>
-            <span>
-              <strong>VPS Idle Alert:</strong> No activity detected for over 60 minutes. Delete or power off your VPS in your provider dashboard to prevent ongoing hourly billing.
-            </span>
+      <!-- Quiet VPS Uptime & Billing Status Bar -->
+      <div class="status-strip" role="status" aria-live="off">
+        <div class="status-strip-inner">
+          <div class="status-item">
+            <span class="status-key">Host uptime</span>
+            @if (api.systemStatus()) {
+              <span class="status-val mono tabular" data-testid="uptime-value">{{ displayUptime() }}</span>
+            } @else {
+              <span class="skeleton uptime-skeleton" aria-label="Loading uptime"></span>
+            }
           </div>
+          <span class="status-sep" aria-hidden="true">/</span>
+          <span class="status-note">
+            <span class="status-note-prefix">Disposable Linux VPS · </span>Billed hourly until deleted
+          </span>
         </div>
-      }
-
-      <!-- Persistent VPS Deletion Reminder Banner (after build completes or APK available) -->
-      @if (showBillingBanner()) {
-        <div class="banner banner-info">
-          <div class="banner-content">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-            <span>
-              <strong>Cost Reminder:</strong> Finished downloading your APK? Delete your VPS from your provider panel now, otherwise hourly billing continues.
-            </span>
-          </div>
-          <button class="banner-close" (click)="dismissBillingBanner()" aria-label="Dismiss banner">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-      }
+      </div>
     </header>
+
+    <!-- Tasteful Solid Callout for 60-Minute Idle Warning -->
+    @if (api.systemStatus()?.is_idle_warning) {
+      <div class="callout-wrap">
+        <div class="idle-callout" role="alert">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <div class="callout-body">
+            <strong>Server idle for over {{ api.systemStatus()?.idle_limit_mins ?? 60 }} minutes</strong>
+            <span>No recent build activity detected. Delete this VPS from your cloud provider panel to stop hourly billing.</span>
+          </div>
+        </div>
+      </div>
+    }
   `,
   styles: [`
-    .navbar-wrapper {
+    .topbar {
       position: sticky;
       top: 0;
-      z-index: 50;
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(12px);
+      z-index: var(--z-sticky);
+      background: var(--bg-surface);
       border-bottom: 1px solid var(--border-subtle);
     }
 
-    .navbar-container {
-      max-width: 1100px;
+    .topbar-inner {
+      max-width: var(--container-max);
       margin: 0 auto;
-      padding: 12px 20px;
+      padding: 0 var(--space-5);
+      height: var(--header-height);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-4);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      min-width: 0;
     }
 
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      flex-shrink: 0;
+      gap: var(--space-2);
+      text-decoration: none;
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: var(--text-md);
+      letter-spacing: -0.01em;
       white-space: nowrap;
+      flex-shrink: 0;
+      min-height: var(--touch-min);
     }
 
-    .logo-box {
+    .brand-mark {
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .primary-nav {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+
+    .nav-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      height: var(--header-height);
+      padding: 0 var(--space-3);
+      font-size: var(--text-base);
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-decoration: none;
+      white-space: nowrap;
+      border-radius: 0;
+      transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+    }
+
+    .nav-link:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    .nav-link.active {
+      color: var(--text-primary);
+    }
+
+    .nav-link.active::after {
+      content: '';
+      position: absolute;
+      left: var(--space-3);
+      right: var(--space-3);
+      bottom: 0;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .live-indicator {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
       width: 36px;
       height: 36px;
       border-radius: var(--radius-sm);
-      background: var(--accent-primary-light);
-      color: var(--accent-primary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      flex-shrink: 0;
-    }
-
-    .brand-text {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-    }
-
-    .title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--text-main);
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-
-    .tag {
-      font-size: 0.7rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      padding: 2px 7px;
-      border-radius: var(--radius-pill);
-      background: var(--bg-surface-elevated);
-      color: var(--text-muted);
       border: 1px solid var(--border-subtle);
-      white-space: nowrap;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
     }
 
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
+    .icon-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
     }
 
-    .uptime-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-pill);
-      font-size: 0.8rem;
-      color: var(--accent-primary);
-      font-weight: 500;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .uptime-label-desktop {
-      display: inline;
-    }
-
-    .btn-logout {
-      height: 34px;
-      padding: 0 12px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+    .btn-signout {
+      height: 36px;
+      padding: 0 var(--space-3);
       border-radius: var(--radius-sm);
-      color: var(--text-muted);
       border: 1px solid var(--border-subtle);
-      font-size: 0.85rem;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: var(--text-sm);
+      white-space: nowrap;
+    }
+
+    .btn-signout:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    /* Quiet status strip */
+    .status-strip {
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .status-strip-inner {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 6px var(--space-5);
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      min-height: 30px;
+    }
+
+    .status-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      white-space: nowrap;
       flex-shrink: 0;
     }
 
-    .btn-logout:hover {
-      color: #f87171;
-      border-color: rgba(239, 68, 68, 0.4);
-      background: var(--status-rose-bg);
+    .status-key {
+      color: var(--text-muted);
     }
 
-    .banner {
-      padding: 10px 20px;
-      font-size: 0.85rem;
+    .status-val {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .uptime-skeleton {
+      display: inline-block;
+      width: 48px;
+      height: 12px;
+    }
+
+    .status-sep {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-note {
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Solid idle warning callout */
+    .callout-wrap {
+      max-width: var(--container-max);
+      margin: var(--space-4) auto 0;
+      padding: 0 var(--space-5);
+    }
+
+    .idle-callout {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      align-items: flex-start;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      background: var(--sem-warning-bg);
+      border: 1px solid var(--sem-warning-border);
+      border-left: 3px solid var(--sem-warning);
+      border-radius: var(--radius-sm);
+      color: var(--sem-warning-text);
+      font-size: var(--text-sm);
     }
 
-    .banner-warning {
-      background: #451a03;
-      border-top: 1px solid #78350f;
-      border-bottom: 1px solid #78350f;
-      color: #fde68a;
+    .idle-callout svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--sem-warning);
     }
 
-    .banner-info {
-      background: #082f49;
-      border-top: 1px solid #075985;
-      border-bottom: 1px solid #075985;
-      color: #bae6fd;
-    }
-
-    .banner-content {
+    .callout-body {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      max-width: 1100px;
-      margin: 0 auto;
-      flex: 1;
+      flex-direction: column;
+      gap: 2px;
     }
 
-    .banner-close {
-      color: inherit;
-      opacity: 0.8;
-      padding: 4px;
+    .callout-body strong {
+      font-weight: 600;
+      color: var(--text-primary);
     }
 
-    .banner-close:hover {
-      opacity: 1;
-    }
+    @media (max-width: 640px) {
+      .topbar-inner {
+        padding: 0 var(--space-3);
+        height: 56px;
+        gap: var(--space-2);
+      }
 
-    @media (max-width: 600px) {
-      .navbar-container {
-        padding: 10px 14px;
-        gap: 8px;
+      .nav-link {
+        height: 56px;
+        padding: 0 var(--space-2);
+        font-size: var(--text-sm);
       }
-      .brand {
-        gap: 8px;
+
+      .topbar-left {
+        gap: var(--space-3);
       }
-      .logo-box {
-        width: 32px;
-        height: 32px;
+
+      .brand-name {
+        font-size: var(--text-base);
       }
-      .logo-box svg {
-        width: 17px;
-        height: 17px;
-      }
-      .title {
-        font-size: 0.95rem;
-      }
-      .tag {
-        display: none;
-      }
-      .nav-actions {
-        gap: 6px;
-      }
-      .uptime-badge {
-        font-size: 0.76rem;
-        padding: 5px 9px;
-        gap: 5px;
-      }
-      .uptime-badge svg {
-        width: 13px;
-        height: 13px;
-      }
-      .uptime-label-desktop {
-        display: none;
-      }
-      .logout-text {
-        display: none;
-      }
-      .btn-logout {
-        width: 32px;
-        height: 32px;
+
+      .icon-btn,
+      .btn-signout {
+        min-width: var(--touch-min);
+        min-height: var(--touch-min);
+        width: var(--touch-min);
+        height: var(--touch-min);
         padding: 0;
+      }
+
+      .signout-label {
+        display: none;
+      }
+
+      .status-strip-inner {
+        padding: 6px var(--space-3);
+        gap: var(--space-2);
+      }
+
+      .status-note-prefix {
+        display: none;
+      }
+
+      .callout-wrap {
+        padding: 0 var(--space-3);
       }
     }
   `]
 })
 export class NavbarComponent implements OnInit, OnDestroy {
   readonly api = inject(ApiService);
-  private router = inject(Router);
+  readonly theme = inject(ThemeService);
 
-  showBillingBanner = signal(false);
   displayUptime = signal<string>('1 min');
-  private statusInterval: any = null;
-  private tickerInterval: any = null;
+  private statusInterval: ReturnType<typeof setInterval> | null = null;
+  private tickerInterval: ReturnType<typeof setInterval> | null = null;
   private baseUptimeSeconds = 0;
   private receivedAt = 0;
 
@@ -312,17 +412,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    // Immediate initial fetch
     this.api.refreshSystemStatus();
-    this.checkBuildCompletion();
 
-    // Poll system status every 15 seconds
     this.statusInterval = setInterval(() => {
       this.api.refreshSystemStatus();
-      this.checkBuildCompletion();
     }, 15000);
 
-    // Local 1-second ticker smoothly increments uptime in UI
     this.tickerInterval = setInterval(() => {
       if (this.receivedAt > 0) {
         const elapsed = Math.floor((Date.now() - this.receivedAt) / 1000);
@@ -336,11 +431,14 @@ export class NavbarComponent implements OnInit, OnDestroy {
     if (this.tickerInterval) clearInterval(this.tickerInterval);
   }
 
+  hasActiveBuild(): boolean {
+    const s = this.api.currentBuild()?.status;
+    return s === 'cloning' || s === 'building' || s === 'signing';
+  }
+
   private formatUptime(totalSecs: number): string {
     const totalMins = Math.floor(totalSecs / 60);
-    if (totalMins < 1) {
-      return '1 min';
-    }
+    if (totalMins < 1) return '1 min';
     const days = Math.floor(totalMins / (24 * 60));
     const remMins = totalMins % (24 * 60);
     const hours = Math.floor(remMins / 60);
@@ -350,28 +448,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
       return mins > 0 ? `${days}d ${hours}h ${mins}m` : `${days}d ${hours}h`;
     }
     if (hours > 0) {
-      return mins > 0 ? `${hours} hr ${mins} min` : `${hours} hr`;
+      return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
     }
     return `${mins} min`;
-  }
-
-  checkBuildCompletion(): void {
-    const build = this.api.currentBuild();
-    if (build && (build.status === 'done' || build.has_apk)) {
-      this.showBillingBanner.set(true);
-    }
-  }
-
-  dismissBillingBanner(): void {
-    this.showBillingBanner.set(false);
-  }
-
-  goHome(): void {
-    this.router.navigate(['/']);
   }
 
   onLogout(): void {
     this.api.logout();
   }
 }
-

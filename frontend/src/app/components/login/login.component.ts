@@ -1,284 +1,357 @@
-import { Component, signal, inject, OnInit } from '@angular/core';
+import { Component, signal, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
+import { ThemeService } from '../../services/theme.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="login-container">
-      <div class="login-card">
-        <div class="brand-header">
-          <div class="brand-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="5" y="2" width="14" height="20" rx="3" ry="3"></rect>
-              <line x1="12" y1="18" x2="12.01" y2="18"></line>
-            </svg>
-          </div>
-          <h1>APK Builder</h1>
-          <p class="subtitle">Single-user disposable cloud build server</p>
-        </div>
-
-        @if (errorMessage()) {
-          <div class="alert alert-error">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-            <span>{{ errorMessage() }}</span>
-          </div>
-        }
-
-        @if (countdown() > 0) {
-          <div class="alert alert-warning">
-            <span>Rate limit active. Please wait {{ countdown() }}s before retrying.</span>
-          </div>
-        }
-
-        <form (ngSubmit)="onSubmit()" class="login-form">
-          <div class="form-group">
-            <label for="admin-token">Admin Access Token</label>
-            <div class="input-wrapper">
-              <input
-                id="admin-token"
-                [type]="showToken() ? 'text' : 'password'"
-                [(ngModel)]="tokenInput"
-                name="token"
-                placeholder="Paste the generated admin token"
-                required
-                autocomplete="off"
-                [disabled]="isLoading() || countdown() > 0"
-                class="code-font"
-              />
-              <button
-                type="button"
-                class="toggle-visibility"
-                (click)="toggleVisibility()"
-                tabindex="-1"
-                aria-label="Toggle token visibility"
-              >
-                @if (showToken()) {
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                    <line x1="1" y1="1" x2="23" y2="23"></line>
-                  </svg>
-                } @else {
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                    <circle cx="12" cy="12" r="3"></circle>
-                  </svg>
-                }
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            class="btn-primary"
-            [disabled]="isLoading() || !tokenInput.trim() || countdown() > 0"
-          >
-            @if (isLoading()) {
-              <span class="spinner"></span>
-              <span>Authenticating...</span>
-            } @else {
-              <span>Authenticate & Enter</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-              </svg>
-            }
-          </button>
-        </form>
-
-        <div class="info-footer">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+    <div class="login-page">
+      <div class="login-bar">
+        <div class="brand">
+          <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" fill="currentColor"></rect>
+            <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.5"></rect>
+            <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.5"></rect>
+            <rect x="9" y="9" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.5"></rect>
           </svg>
-          <p>
-            The admin token is printed in the server terminal output on first launch and stored securely in hashed format.
-          </p>
+          <span class="brand-name">APK Builder</span>
         </div>
+
+        <button
+          type="button"
+          class="theme-btn"
+          (click)="theme.toggle()"
+          [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+          [title]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+          data-testid="theme-toggle"
+        >
+          @if (theme.theme() === 'dark') {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          } @else {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          }
+        </button>
+      </div>
+
+      <div class="login-wrap">
+        <section class="login-panel" aria-labelledby="login-heading">
+          <div class="panel-head">
+            <h1 id="login-heading">Sign in</h1>
+            <p class="panel-sub">Enter the server admin token to access build controls.</p>
+          </div>
+
+          @if (errorMessage()) {
+            <div class="callout callout-error" role="alert" aria-live="polite">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span>{{ errorMessage() }}</span>
+            </div>
+          }
+
+          @if (countdown() > 0) {
+            <div class="callout callout-warning" role="status" aria-live="polite">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span class="tabular">Rate limit active. Retry in {{ countdown() }}s.</span>
+            </div>
+          }
+
+          <form (ngSubmit)="onSubmit()" class="login-form" novalidate>
+            <div class="field">
+              <label for="admin-token">Admin token</label>
+              <div class="input-group">
+                <input
+                  id="admin-token"
+                  [type]="showToken() ? 'text' : 'password'"
+                  [(ngModel)]="tokenInput"
+                  name="token"
+                  placeholder="64-character hex token…"
+                  required
+                  autocomplete="current-password"
+                  spellcheck="false"
+                  [disabled]="isLoading() || countdown() > 0"
+                  class="mono"
+                  aria-describedby="token-source-note"
+                />
+                <button
+                  type="button"
+                  class="reveal-btn"
+                  (click)="toggleVisibility()"
+                  [attr.aria-label]="showToken() ? 'Hide admin token' : 'Show admin token'"
+                  [attr.aria-pressed]="showToken()"
+                >
+                  @if (showToken()) {
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                      <line x1="1" y1="1" x2="23" y2="23"></line>
+                    </svg>
+                  } @else {
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                  }
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="btn-submit"
+              [disabled]="isLoading() || !tokenInput.trim() || countdown() > 0"
+            >
+              @if (isLoading()) {
+                <span>Verifying token…</span>
+              } @else {
+                <span>Sign in</span>
+              }
+            </button>
+
+            @if (isLoading()) {
+              <span class="inline-progress" role="progressbar" aria-label="Verifying token"></span>
+            }
+          </form>
+
+          <p id="token-source-note" class="token-note">
+            Stored in <code class="mono">/etc/apkbuilder/env</code> during installation
+          </p>
+        </section>
       </div>
     </div>
   `,
   styles: [`
-    .login-container {
+    .login-page {
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-canvas);
+    }
+
+    .login-bar {
+      height: var(--header-height);
+      max-width: var(--container-max);
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 var(--space-5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-weight: 600;
+      font-size: var(--text-md);
+      color: var(--text-primary);
+    }
+
+    .brand-mark {
+      color: var(--accent);
+    }
+
+    .theme-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+    }
+
+    .theme-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    .login-wrap {
+      flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
-      background: radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.08) 0%, rgba(8, 12, 20, 1) 70%);
+      padding: var(--space-6) var(--space-4) var(--space-10);
     }
 
-    .login-card {
+    .login-panel {
       width: 100%;
-      max-width: 440px;
+      max-width: 400px;
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-lg);
-      padding: 36px 32px;
-      box-shadow: var(--shadow-lg);
-    }
-
-    .brand-header {
-      text-align: center;
-      margin-bottom: 28px;
-    }
-
-    .brand-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 52px;
-      height: 52px;
-      background: var(--accent-primary-light);
-      color: var(--accent-primary);
       border-radius: var(--radius-md);
-      margin-bottom: 16px;
-      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: var(--space-6);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+
+    .panel-head {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
     }
 
     h1 {
-      font-size: 1.6rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text-main);
-      margin-bottom: 6px;
+      font-size: var(--text-lg);
+      font-weight: 600;
+      line-height: var(--leading-tight);
+      color: var(--text-primary);
     }
 
-    .subtitle {
-      color: var(--text-muted);
-      font-size: 0.88rem;
+    .panel-sub {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .callout {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      line-height: var(--leading-snug);
+    }
+
+    .callout svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .callout-error {
+      background: var(--sem-error-bg);
+      border: 1px solid var(--sem-error-border);
+      color: var(--sem-error-text);
+    }
+
+    .callout-warning {
+      background: var(--sem-warning-bg);
+      border: 1px solid var(--sem-warning-border);
+      color: var(--sem-warning-text);
     }
 
     .login-form {
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: var(--space-4);
     }
 
-    .form-group {
+    .field {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: var(--space-2);
     }
 
     label {
-      font-size: 0.82rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-primary);
     }
 
-    .input-wrapper {
+    .input-group {
       position: relative;
       display: flex;
       align-items: center;
     }
 
-    .input-wrapper input {
-      padding-right: 44px;
-      height: 46px;
+    .input-group input {
+      padding-right: 48px;
     }
 
-    .toggle-visibility {
+    .reveal-btn {
       position: absolute;
-      right: 12px;
-      color: var(--text-dim);
-      padding: 4px;
+      right: 0;
+      width: var(--touch-min);
+      height: var(--touch-min);
+      color: var(--text-muted);
       border-radius: var(--radius-sm);
     }
 
-    .toggle-visibility:hover {
-      color: var(--text-main);
+    .reveal-btn:hover {
+      color: var(--text-primary);
     }
 
-    .btn-primary {
-      height: 48px;
-      background: var(--accent-primary);
-      color: #031422;
-      font-weight: 600;
-      border-radius: var(--radius-sm);
-      justify-content: center;
+    .btn-submit {
       width: 100%;
-      margin-top: 6px;
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background: var(--accent-primary-hover);
-      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .alert {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 14px;
+      height: var(--touch-min);
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+      font-size: var(--text-base);
       border-radius: var(--radius-sm);
-      font-size: 0.85rem;
-      margin-bottom: 20px;
     }
 
-    .alert-error {
-      background: var(--status-rose-bg);
-      border: 1px solid var(--status-rose-border);
-      color: #fca5a5;
+    .btn-submit:hover:not(:disabled) {
+      background: var(--accent-hover);
     }
 
-    .alert-warning {
-      background: var(--status-amber-bg);
-      border: 1px solid var(--status-amber-border);
-      color: #fcd34d;
+    .btn-submit:disabled {
+      opacity: 1;
+      background: var(--btn-disabled-bg);
+      color: var(--btn-disabled-text);
+      border: 1px solid var(--btn-disabled-border);
     }
 
-    .info-footer {
-      display: flex;
-      gap: 10px;
-      margin-top: 24px;
-      padding-top: 18px;
+    .token-note {
+      padding-top: var(--space-4);
       border-top: 1px solid var(--border-subtle);
-      color: var(--text-dim);
-      font-size: 0.78rem;
-      line-height: 1.4;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      line-height: var(--leading-normal);
     }
 
-    .spinner {
-      width: 18px;
-      height: 18px;
-      border: 2px solid rgba(0, 0, 0, 0.2);
-      border-top-color: #031422;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
+    .token-note code {
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 1px 4px;
     }
 
-    @keyframes spin {
-      to { transform: rotate(360deg); }
+    @media (max-width: 640px) {
+      .login-bar {
+        padding: 0 var(--space-3);
+        height: 56px;
+      }
+
+      .theme-btn {
+        width: var(--touch-min);
+        height: var(--touch-min);
+      }
+
+      .login-panel {
+        padding: var(--space-5) var(--space-4);
+      }
     }
   `]
 })
-export class LoginComponent implements OnInit {
-  private api = inject(ApiService);
-  private router = inject(Router);
+export class LoginComponent implements OnInit, OnDestroy {
+  private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
+  readonly theme = inject(ThemeService);
 
   tokenInput = '';
   showToken = signal(false);
   isLoading = signal(false);
   errorMessage = signal('');
   countdown = signal(0);
-  private timer: any = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
     if (this.api.isAuthenticated()) {
@@ -286,13 +359,20 @@ export class LoginComponent implements OnInit {
     }
   }
 
+  ngOnDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
   toggleVisibility(): void {
-    this.showToken.update(v => !v);
+    this.showToken.update((v) => !v);
   }
 
   onSubmit(): void {
     const trimmed = this.tokenInput.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      this.errorMessage.set('Enter your admin token.');
+      return;
+    }
 
     this.isLoading.set(true);
     this.errorMessage.set('');
@@ -307,9 +387,9 @@ export class LoginComponent implements OnInit {
         if (err.status === 429) {
           const wait = err.error?.wait_secs || 60;
           this.startCountdown(wait);
-          this.errorMessage.set('Too many failed login attempts.');
+          this.errorMessage.set('Too many failed attempts.');
         } else {
-          this.errorMessage.set(err.error?.error || 'Invalid admin token. Please check and try again.');
+          this.errorMessage.set(err.error?.error || 'Invalid admin token.');
         }
       }
     });
@@ -319,9 +399,9 @@ export class LoginComponent implements OnInit {
     this.countdown.set(seconds);
     if (this.timer) clearInterval(this.timer);
     this.timer = setInterval(() => {
-      this.countdown.update(c => {
+      this.countdown.update((c) => {
         if (c <= 1) {
-          clearInterval(this.timer);
+          if (this.timer) clearInterval(this.timer);
           return 0;
         }
         return c - 1;
@@ -329,4 +409,3 @@ export class LoginComponent implements OnInit {
     }, 1000);
   }
 }
-

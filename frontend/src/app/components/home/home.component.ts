@@ -1,7 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { BuildRequest, CustomIconSelection } from '../../models/types';
 import { KeystoreModalComponent, SelectedKeystore } from '../keystore-modal/keystore-modal.component';
@@ -10,47 +10,57 @@ import { AppIconPickerComponent } from '../app-icon-picker/app-icon-picker.compo
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, KeystoreModalComponent, AppIconPickerComponent],
+  imports: [CommonModule, FormsModule, RouterLink, KeystoreModalComponent, AppIconPickerComponent],
   template: `
-    <div class="home-container">
-      <div class="setup-card">
-        <div class="card-header">
-          <div class="header-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-            </svg>
-            <span>Cloud Android Builder</span>
-          </div>
-          <h1>Create New Build</h1>
-          <p class="description">
-            Build clean, unsigned debug or signed production Android APKs directly on your single-user Linux VPS.
-          </p>
-        </div>
-
-        @if (api.currentBuild(); as active) {
-          @if (active.status === 'cloning' || active.status === 'building' || active.status === 'signing') {
-            <div class="active-build-banner">
-              <div class="banner-left">
-                <span class="active-dot pulse-anim"></span>
-                <div>
-                  <strong>A build is currently in progress</strong>
-                  <p class="code-font">{{ active.repo_url }}</p>
-                </div>
-              </div>
-              <button class="btn-view-live" (click)="goToBuild()">
-                <span>View Live Logs</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                  <polyline points="12 5 19 12 12 19"></polyline>
-                </svg>
-              </button>
+    <div class="page-wrap">
+      <!-- Active Build Strip -->
+      @if (api.currentBuild(); as active) {
+        @if (active.status === 'cloning' || active.status === 'building' || active.status === 'signing') {
+          <div class="state-strip state-running" role="status" aria-live="polite">
+            <div class="state-strip-text">
+              <span class="state-dot" aria-hidden="true"></span>
+              <span class="state-label">Build in progress</span>
+              <span class="state-repo mono">{{ active.repo_url }}</span>
             </div>
-          }
+            <a routerLink="/build" class="state-link">
+              <span>View log</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </a>
+          </div>
+        } @else if (active.status === 'done' && active.has_apk) {
+          <div class="state-strip state-done" role="status">
+            <div class="state-strip-text">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span class="state-label">Previous APK ready</span>
+              <span class="state-repo mono">{{ active.apk_filename }}</span>
+            </div>
+            <a routerLink="/build" class="state-link">
+              <span>Open download</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </a>
+          </div>
         }
+      }
+
+      <section class="workspace-panel" aria-labelledby="new-build-heading">
+        <header class="workspace-head">
+          <div>
+            <h1 id="new-build-heading">New build</h1>
+            <p class="workspace-sub">Clone a Gradle or Flutter repository and compile an Android APK.</p>
+          </div>
+        </header>
 
         @if (errorMessage()) {
-          <div class="alert alert-error">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <div class="error-callout" role="alert" aria-live="polite">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
               <circle cx="12" cy="12" r="10"></circle>
               <line x1="12" y1="8" x2="12" y2="12"></line>
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
@@ -59,216 +69,168 @@ import { AppIconPickerComponent } from '../app-icon-picker/app-icon-picker.compo
           </div>
         }
 
-        <form (ngSubmit)="onSubmit()" class="build-form">
-          <!-- Git Repo URL -->
-          <div class="form-group">
-            <label for="repo-url">
-              <span>Git Repository URL (HTTPS) *</span>
-            </label>
-            <div class="input-icon-wrapper">
-              <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="2" y1="12" x2="22" y2="12"></line>
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-              </svg>
+        <form (ngSubmit)="onSubmit()" class="build-form" novalidate>
+          <!-- Repository Details -->
+          <div class="form-section">
+            <div class="field">
+              <label for="repo-url">Repository URL</label>
               <input
                 id="repo-url"
                 type="url"
                 [(ngModel)]="form.repo_url"
                 name="repo_url"
-                placeholder="https://github.com/owner/repository.git"
+                placeholder="https://github.com/owner/repository.git…"
                 required
-                class="code-font"
+                autocomplete="off"
+                spellcheck="false"
+                class="mono"
+                aria-describedby="repo-url-hint"
               />
+              <span id="repo-url-hint" class="field-hint">HTTPS Git repository containing Gradle or Flutter Android sources.</span>
             </div>
-            <span class="field-hint">Supports public or private GitHub, GitLab, and standard Git HTTPS repositories.</span>
-          </div>
 
-          <div class="form-row">
-            <!-- Branch -->
-            <div class="form-group flex-1">
-              <label for="repo-branch">Branch / Tag (Optional)</label>
-              <div class="input-icon-wrapper">
-                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <line x1="6" y1="3" x2="6" y2="15"></line>
-                  <circle cx="18" cy="6" r="3"></circle>
-                  <circle cx="6" cy="18" r="3"></circle>
-                  <path d="M18 9a9 9 0 0 1-9 9"></path>
-                </svg>
+            <div class="field-grid">
+              <div class="field">
+                <label for="repo-branch">
+                  Branch
+                  <span class="opt-tag">Optional</span>
+                </label>
                 <input
                   id="repo-branch"
                   type="text"
                   [(ngModel)]="form.branch"
                   name="branch"
-                  placeholder="Default branch (main / master)"
-                  class="code-font"
+                  placeholder="Default branch (e.g. main)…"
+                  autocomplete="off"
+                  spellcheck="false"
+                  class="mono"
                 />
               </div>
-            </div>
 
-            <!-- GitHub Token -->
-            <div class="form-group flex-1">
-              <label for="repo-token">
-                <span>Personal Access Token</span>
-                <span class="badge-subtle">Private Repos</span>
-              </label>
-              <div class="input-icon-wrapper">
-                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-                <input
-                  id="repo-token"
-                  [type]="showToken() ? 'text' : 'password'"
-                  [(ngModel)]="form.git_token"
-                  name="git_token"
-                  placeholder="ghp_... (never logged or saved)"
-                  class="code-font"
-                />
+              <div class="field">
+                <label for="repo-token">
+                  GitHub token
+                  <span class="opt-tag">Private repos</span>
+                </label>
+                <div class="input-with-action">
+                  <input
+                    id="repo-token"
+                    [type]="showToken() ? 'text' : 'password'"
+                    [(ngModel)]="form.git_token"
+                    name="git_token"
+                    placeholder="ghp_… (masked, never saved)"
+                    autocomplete="off"
+                    spellcheck="false"
+                    class="mono"
+                  />
+                  <button
+                    type="button"
+                    class="reveal-btn"
+                    (click)="showToken.set(!showToken())"
+                    [attr.aria-label]="showToken() ? 'Hide GitHub token' : 'Show GitHub token'"
+                    [attr.aria-pressed]="showToken()"
+                  >
+                    @if (showToken()) {
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                      </svg>
+                    } @else {
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    }
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Build Type -->
+          <div class="form-section">
+            <div class="field">
+              <span class="field-label" id="build-type-label">Build type</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="build-type-label">
                 <button
                   type="button"
-                  class="token-toggle"
-                  (click)="showToken.set(!showToken())"
-                  tabindex="-1"
+                  role="radio"
+                  [attr.aria-checked]="form.build_type === 'debug'"
+                  class="seg-btn"
+                  [class.active]="form.build_type === 'debug'"
+                  (click)="setBuildType('debug')"
                 >
-                  @if (showToken()) {
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                      <line x1="1" y1="1" x2="23" y2="23"></line>
-                    </svg>
-                  } @else {
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                      <circle cx="12" cy="3" r="3"></circle>
-                    </svg>
-                  }
+                  <span class="seg-title">Debug</span>
+                  <span class="seg-sub">Signed with Android debug key</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.aria-checked]="form.build_type === 'release'"
+                  class="seg-btn"
+                  [class.active]="form.build_type === 'release'"
+                  (click)="setBuildType('release')"
+                >
+                  <span class="seg-title">Signed release</span>
+                  <span class="seg-sub">Aligned and signed with your RSA keystore</span>
                 </button>
               </div>
             </div>
-          </div>
 
-          <!-- Build Type Segmented Toggle -->
-          <div class="form-group">
-            <label>Build Target & Signing Mode</label>
-            <div class="segmented-control">
-              <button
-                type="button"
-                class="segment-option"
-                [class.selected]="form.build_type === 'debug'"
-                (click)="setBuildType('debug')"
-              >
-                <div class="segment-title">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polygon points="10 8 16 12 10 16 10 8"></polygon>
-                  </svg>
-                  <span>Debug APK</span>
+            @if (form.build_type === 'release') {
+              <div class="keystore-bar" [class.configured]="!!selectedKeystore()">
+                <div class="keystore-info">
+                  @if (selectedKeystore(); as ks) {
+                    <span class="ks-status ks-ok">Keystore configured</span>
+                    <span class="ks-detail mono">alias={{ ks.alias }} · {{ ks.source }}</span>
+                  } @else {
+                    <span class="ks-status ks-missing">Keystore required</span>
+                    <span class="ks-detail">Generate a new RSA 2048 keystore or upload an existing .jks / .keystore file.</span>
+                  }
                 </div>
-                <span class="segment-desc">Signed with default Android debug key</span>
-              </button>
-
-              <button
-                type="button"
-                class="segment-option"
-                [class.selected]="form.build_type === 'release'"
-                (click)="setBuildType('release')"
-              >
-                <div class="segment-title">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                  </svg>
-                  <span>Signed Release APK</span>
-                </div>
-                <span class="segment-desc">Production-ready with custom RSA keystore</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Keystore Selector (When Release is Active) -->
-          @if (form.build_type === 'release') {
-            <div class="keystore-box">
-              <div class="keystore-status">
-                @if (selectedKeystore()) {
-                  <div class="ks-ready">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                      <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                    </svg>
-                    <div>
-                      <strong>Keystore Ready</strong>
-                      <p>Key Alias: <code>{{ selectedKeystore()!.alias }}</code> ({{ selectedKeystore()!.source }})</p>
-                    </div>
-                  </div>
-                } @else {
-                  <div class="ks-missing">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="12" y1="8" x2="12" y2="12"></line>
-                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                    </svg>
-                    <div>
-                      <strong>Release Keystore Required</strong>
-                      <p>Generate a new RSA 2048 keystore or upload an existing .jks / .keystore</p>
-                    </div>
-                  </div>
-                }
+                <button
+                  type="button"
+                  class="btn-secondary"
+                  (click)="isKeystoreModalOpen.set(true)"
+                  data-testid="configure-keystore-btn"
+                >
+                  {{ selectedKeystore() ? 'Change keystore' : 'Configure keystore' }}
+                </button>
               </div>
-
-              <button
-                type="button"
-                class="btn-config-keystore"
-                (click)="isKeystoreModalOpen.set(true)"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                </svg>
-                <span>{{ selectedKeystore() ? 'Change Keystore' : 'Configure Keystore' }}</span>
-              </button>
-            </div>
-          }
-
-          <!-- Custom App Icon (Optional) -->
-          <app-icon-picker (selectionChange)="onIconSelectionChange($event)"></app-icon-picker>
-
-          <!-- Submit Button -->
-          <button
-            type="submit"
-            class="btn-launch"
-            [disabled]="isStarting() || iconSelection().isUploading || !form.repo_url.trim() || (form.build_type === 'release' && !selectedKeystore())"
-          >
-            @if (isStarting()) {
-              <span class="spinner"></span>
-              <span>Launching Build Pipeline...</span>
-            } @else {
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-              </svg>
-              <span>Start Build</span>
             }
-          </button>
-        </form>
+          </div>
 
-        <!-- Project compatibility hints -->
-        <div class="tech-hints">
-          <div class="hint-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <span><strong>Android Gradle:</strong> Auto-detects <code>./gradlew</code> in root or <code>android/</code></span>
+          <!-- Custom App Icon -->
+          <div class="form-section">
+            <app-icon-picker (selectionChange)="onIconSelectionChange($event)"></app-icon-picker>
           </div>
-          <div class="hint-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <span><strong>Flutter:</strong> Auto-detects <code>pubspec.yaml</code> and compiles via Flutter CLI</span>
+
+          <!-- Primary Action -->
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="btn-primary"
+              [disabled]="isStarting() || iconSelection().isUploading || !form.repo_url.trim() || (form.build_type === 'release' && !selectedKeystore())"
+              data-testid="start-build-btn"
+            >
+              @if (isStarting()) {
+                <span>Starting build…</span>
+              } @else if (iconSelection().isUploading) {
+                <span>Validating icon…</span>
+              } @else {
+                <span>Start build</span>
+              }
+            </button>
+
+            @if (isStarting()) {
+              <span class="inline-progress" role="progressbar" aria-label="Starting build"></span>
+            }
           </div>
-        </div>
-      </div>
+        </form>
+      </section>
     </div>
 
-    <!-- Keystore Modal -->
     @if (isKeystoreModalOpen()) {
       <app-keystore-modal
         (keystoreSelected)="onKeystoreSelected($event)"
@@ -277,369 +239,380 @@ import { AppIconPickerComponent } from '../app-icon-picker/app-icon-picker.compo
     }
   `,
   styles: [`
-    .home-container {
-      max-width: 800px;
+    .page-wrap {
+      max-width: var(--container-narrow);
       margin: 0 auto;
-      padding: 36px 20px 64px;
+      padding: var(--space-6) var(--space-5) var(--space-10);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
     }
 
-    .setup-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-lg);
-      padding: 36px;
-      box-shadow: var(--shadow-lg);
-    }
-
-    .card-header {
-      margin-bottom: 28px;
-    }
-
-    .header-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      background: var(--accent-primary-light);
-      color: var(--accent-primary);
-      border-radius: var(--radius-pill);
-      font-size: 0.76rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 12px;
-      border: 1px solid rgba(56, 189, 248, 0.25);
-    }
-
-    h1 {
-      font-size: 1.6rem;
-      font-weight: 700;
-      color: var(--text-main);
-      letter-spacing: -0.02em;
-      margin-bottom: 6px;
-    }
-
-    .description {
-      color: var(--text-muted);
-      font-size: 0.9rem;
-      line-height: 1.5;
-    }
-
-    .active-build-banner {
+    .state-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: var(--radius-md);
-      padding: 14px 18px;
-      margin-bottom: 24px;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      font-size: var(--text-sm);
+      flex-wrap: wrap;
     }
 
-    .banner-left {
+    .state-running {
+      border-left: 3px solid var(--accent);
+    }
+
+    .state-done {
+      border-left: 3px solid var(--sem-success);
+    }
+
+    .state-strip-text {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: var(--space-2);
+      min-width: 0;
+      flex: 1;
     }
 
-    .active-dot {
-      width: 10px;
-      height: 10px;
+    .state-dot {
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
-      background: var(--accent-primary);
+      background: var(--accent);
+      flex-shrink: 0;
     }
 
-    .banner-left strong {
-      color: #bae6fd;
-      font-size: 0.88rem;
+    .state-done svg {
+      color: var(--sem-success);
+      flex-shrink: 0;
     }
 
-    .banner-left p {
-      color: var(--text-muted);
-      font-size: 0.78rem;
-    }
-
-    .btn-view-live {
-      padding: 8px 14px;
-      background: var(--accent-primary);
-      color: #031422;
-      border-radius: var(--radius-sm);
-      font-size: 0.82rem;
+    .state-label {
       font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
     }
 
-    .btn-view-live:hover {
-      background: var(--accent-primary-hover);
+    .state-repo {
+      color: var(--text-muted);
+      font-size: var(--text-xs);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .state-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      color: var(--accent-text);
+      font-weight: 500;
+      font-size: var(--text-sm);
+      text-decoration: none;
+      white-space: nowrap;
+      min-height: 36px;
+      padding: 0 var(--space-2);
+      border-radius: var(--radius-sm);
+    }
+
+    .state-link:hover {
+      background: var(--accent-subtle);
+    }
+
+    .workspace-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: var(--space-6);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+    }
+
+    .workspace-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    h1 {
+      font-size: var(--text-xl);
+      font-weight: 600;
+      line-height: var(--leading-tight);
+      color: var(--text-primary);
+      text-wrap: balance;
+    }
+
+    .workspace-sub {
+      margin-top: var(--space-1);
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .error-callout {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
+      background: var(--sem-error-bg);
+      border: 1px solid var(--sem-error-border);
+      border-left: 3px solid var(--sem-error);
+      border-radius: var(--radius-sm);
+      color: var(--sem-error-text);
+      font-size: var(--text-sm);
+    }
+
+    .error-callout svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--sem-error);
     }
 
     .build-form {
       display: flex;
       flex-direction: column;
-      gap: 22px;
+      gap: var(--space-6);
     }
 
-    .form-group {
+    .form-section {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: var(--space-4);
     }
 
-    .form-row {
+    .field {
       display: flex;
-      gap: 16px;
+      flex-direction: column;
+      gap: var(--space-2);
+      min-width: 0;
     }
 
-    .flex-1 {
-      flex: 1;
-    }
-
-    label {
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--text-muted);
+    label,
+    .field-label {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: var(--space-2);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-primary);
     }
 
-    .badge-subtle {
-      font-size: 0.72rem;
-      color: var(--text-dim);
+    .opt-tag {
+      font-size: var(--text-xs);
       font-weight: 400;
+      color: var(--text-muted);
     }
 
     .field-hint {
-      font-size: 0.78rem;
-      color: var(--text-dim);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
     }
 
-    .input-icon-wrapper {
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-4);
+    }
+
+    .input-with-action {
       position: relative;
       display: flex;
       align-items: center;
     }
 
-    .input-icon {
+    .input-with-action input {
+      padding-right: 48px;
+    }
+
+    .reveal-btn {
       position: absolute;
-      left: 14px;
-      color: var(--text-dim);
-      pointer-events: none;
+      right: 0;
+      width: var(--touch-min);
+      height: var(--touch-min);
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
     }
 
-    .input-icon-wrapper input {
-      padding-left: 42px;
-      height: 44px;
+    .reveal-btn:hover {
+      color: var(--text-primary);
     }
 
-    .token-toggle {
-      position: absolute;
-      right: 12px;
-      color: var(--text-dim);
-      padding: 4px;
-    }
-
-    .token-toggle:hover {
-      color: var(--text-main);
-    }
-
-    /* Segmented Control */
-    .segmented-control {
+    /* Segmented control */
+    .segmented {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: var(--space-2);
+      padding: var(--space-1);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
     }
 
-    .segment-option {
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 14px;
+    .seg-btn {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 4px;
+      justify-content: center;
+      gap: 2px;
+      min-height: 54px;
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-xs);
+      border: 1px solid transparent;
+      background: transparent;
       text-align: left;
-      transition: all 0.15s ease;
     }
 
-    .segment-option:hover {
-      border-color: var(--border-muted);
+    .seg-btn:hover:not(.active) {
+      background: var(--bg-hover);
     }
 
-    .segment-option.selected {
-      border-color: var(--accent-primary);
-      background: rgba(56, 189, 248, 0.06);
+    .seg-btn.active {
+      background: var(--accent-subtle);
+      border-color: var(--accent);
     }
 
-    .segment-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .seg-title {
+      font-size: var(--text-base);
       font-weight: 600;
-      font-size: 0.92rem;
-      color: var(--text-main);
+      color: var(--text-primary);
     }
 
-    .segment-option.selected .segment-title {
-      color: var(--accent-primary);
-    }
-
-    .segment-desc {
-      font-size: 0.76rem;
+    .seg-sub {
+      font-size: var(--text-xs);
+      font-weight: 400;
       color: var(--text-muted);
     }
 
-    /* Keystore Box */
-    .keystore-box {
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 16px;
+    /* Keystore bar */
+    .keystore-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      animation: fadeIn 0.15s ease;
-    }
-
-    .keystore-status {
-      flex: 1;
-    }
-
-    .ks-ready, .ks-missing {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .ks-ready svg { color: #10b981; }
-    .ks-ready strong { color: #6ee7b7; font-size: 0.88rem; }
-    .ks-ready p { font-size: 0.8rem; color: var(--text-muted); }
-
-    .ks-missing svg { color: #f59e0b; }
-    .ks-missing strong { color: #fcd34d; font-size: 0.88rem; }
-    .ks-missing p { font-size: 0.8rem; color: var(--text-muted); }
-
-    .btn-config-keystore {
-      padding: 8px 14px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-muted);
+      gap: var(--space-4);
+      padding: var(--space-3) var(--space-4);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--sem-warning);
       border-radius: var(--radius-sm);
-      color: var(--text-main);
-      font-size: 0.82rem;
+    }
+
+    .keystore-bar.configured {
+      border-left-color: var(--sem-success);
+    }
+
+    .keystore-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .ks-status {
+      font-size: var(--text-sm);
       font-weight: 600;
     }
 
-    .btn-config-keystore:hover {
-      border-color: var(--accent-primary);
-      color: var(--accent-primary);
+    .ks-ok {
+      color: var(--sem-success-text);
     }
 
-    .btn-launch {
-      height: 50px;
-      background: var(--accent-primary);
-      color: #031422;
-      font-weight: 700;
-      font-size: 1rem;
+    .ks-missing {
+      color: var(--sem-warning-text);
+    }
+
+    .ks-detail {
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-secondary {
+      height: var(--touch-min);
+      padding: 0 var(--space-4);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
-      margin-top: 8px;
-      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
-    }
-
-    .btn-launch:hover:not(:disabled) {
-      background: var(--accent-primary-hover);
-      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
-    }
-
-    .btn-launch:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .tech-hints {
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-      gap: 16px;
-      margin-top: 28px;
-      padding-top: 20px;
-      border-top: 1px solid var(--border-subtle);
-    }
-
-    .hint-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .hint-item svg {
-      color: var(--status-emerald);
+      color: var(--text-primary);
+      font-size: var(--text-sm);
+      white-space: nowrap;
       flex-shrink: 0;
     }
 
-    .hint-item code {
-      background: var(--bg-surface-elevated);
-      padding: 2px 5px;
-      border-radius: 4px;
-      color: var(--accent-primary);
+    .btn-secondary:hover {
+      background: var(--bg-hover);
     }
 
-    .alert-error {
+    /* Submit bar */
+    .form-actions {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 14px;
+      flex-direction: column;
+      gap: var(--space-3);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .btn-primary {
+      height: var(--touch-min);
+      padding: 0 var(--space-6);
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: var(--text-base);
+      font-weight: 600;
       border-radius: var(--radius-sm);
-      font-size: 0.85rem;
-      margin-bottom: 20px;
-      background: var(--status-rose-bg);
-      border: 1px solid var(--status-rose-border);
-      color: #fca5a5;
+      align-self: flex-start;
+      min-width: 160px;
     }
 
-    .spinner {
-      width: 18px;
-      height: 18px;
-      border: 2px solid rgba(0, 0, 0, 0.2);
-      border-top-color: #031422;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
     }
 
-    @keyframes spin {
-      to { transform: rotate(360deg); }
+    .btn-primary:disabled {
+      opacity: 1;
+      background: var(--btn-disabled-bg);
+      color: var(--btn-disabled-text);
+      border: 1px solid var(--btn-disabled-border);
     }
 
-    @media (max-width: 600px) {
-      .setup-card {
-        padding: 24px 18px;
+    @media (max-width: 640px) {
+      .page-wrap {
+        padding: var(--space-4) var(--space-3) var(--space-8);
       }
-      .form-row {
-        flex-direction: column;
+
+      .workspace-panel {
+        padding: var(--space-4);
+        gap: var(--space-5);
       }
-      .segmented-control {
+
+      .field-grid,
+      .segmented {
         grid-template-columns: 1fr;
       }
-      .tech-hints {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-      .keystore-box {
+
+      .keystore-bar {
         flex-direction: column;
         align-items: stretch;
+        gap: var(--space-3);
       }
-      .btn-config-keystore {
-        justify-content: center;
+
+      .btn-secondary,
+      .btn-primary {
+        width: 100%;
       }
     }
   `]
 })
 export class HomeComponent implements OnInit {
   readonly api = inject(ApiService);
-  private router = inject(Router);
+  private readonly router = inject(Router);
 
   isStarting = signal(false);
   errorMessage = signal('');
@@ -682,26 +655,22 @@ export class HomeComponent implements OnInit {
     this.iconSelection.set(sel);
   }
 
-  goToBuild(): void {
-    this.router.navigate(['/build']);
-  }
-
   onSubmit(): void {
     const trimmedUrl = this.form.repo_url.trim();
     if (!trimmedUrl) {
-      this.errorMessage.set('Repository URL is required');
+      this.errorMessage.set('Repository URL is required.');
       return;
     }
 
     if (!trimmedUrl.startsWith('https://')) {
-      this.errorMessage.set('Repository URL must begin with https://');
+      this.errorMessage.set('Repository URL must start with https://');
       return;
     }
 
     if (this.form.build_type === 'release') {
       const ks = this.selectedKeystore();
       if (!ks) {
-        this.errorMessage.set('Please select or generate a keystore for release builds');
+        this.errorMessage.set('Configure a release keystore before starting a signed build.');
         return;
       }
       this.form.keystore_id = ks.id;
@@ -740,9 +709,8 @@ export class HomeComponent implements OnInit {
       },
       error: (err) => {
         this.isStarting.set(false);
-        this.errorMessage.set(err.error?.error || 'Failed to start build');
+        this.errorMessage.set(err.error?.error || 'Failed to start build.');
       }
     });
   }
 }
-

@@ -13,14 +13,14 @@ const MAX_DIMENSION = 4096;
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="icon-section">
-      <div class="section-header">
-        <div class="section-title-row">
-          <span class="section-title">App icon</span>
-          <span class="badge-subtle">Optional</span>
+    <div class="icon-block">
+      <div class="icon-header">
+        <div class="icon-title-group">
+          <span class="icon-title">App icon</span>
+          <span class="opt-label">Optional</span>
         </div>
 
-        <label class="checkbox-row keep-original-toggle">
+        <label class="check-label">
           <input
             type="checkbox"
             [checked]="keepOriginal()"
@@ -32,8 +32,8 @@ const MAX_DIMENSION = 4096;
       </div>
 
       @if (errorMessage()) {
-        <div class="icon-error" role="alert" data-testid="icon-error">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div class="icon-error" role="alert" aria-live="polite" data-testid="icon-error">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
             <circle cx="12" cy="12" r="10"></circle>
             <line x1="12" y1="8" x2="12" y2="12"></line>
             <line x1="12" y1="16" x2="12.01" y2="16"></line>
@@ -42,7 +42,7 @@ const MAX_DIMENSION = 4096;
         </div>
       }
 
-      <!-- Hidden file input (no capture attribute so mobile opens gallery/file picker) -->
+      <!-- Mobile opens gallery/file picker (no capture attribute) -->
       <input
         #fileInput
         type="file"
@@ -52,62 +52,56 @@ const MAX_DIMENSION = 4096;
         data-testid="icon-file-input"
       />
 
-      <!-- Drop Zone (shown when no file selected yet) -->
       @if (!previewUrl()) {
-        <div
+        <button
+          type="button"
           class="drop-zone"
           [class.drag-over]="isDragging()"
-          [class.dimmed]="keepOriginal()"
+          [class.is-muted]="keepOriginal()"
           (click)="openFilePicker()"
           (dragover)="onDragOver($event)"
           (dragleave)="onDragLeave($event)"
           (drop)="onDrop($event)"
-          role="button"
-          tabindex="0"
-          (keydown.enter)="openFilePicker()"
-          (keydown.space)="$event.preventDefault(); openFilePicker()"
           data-testid="icon-drop-zone"
         >
-          <div class="drop-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="18" height="18" rx="4" ry="4"></rect>
-              <circle cx="8.5" cy="8.5" r="1.5"></circle>
-              <polyline points="21 15 16 10 5 21"></polyline>
-            </svg>
-          </div>
-          <div class="drop-copy">
-            <strong>Drop a custom logo here or tap to browse</strong>
-            <span>PNG, JPG, or WebP · Max 5 MB · Min 512×512 (1024×1024 ideal)</span>
-          </div>
-        </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span class="drop-text">
+            <strong>Select or drop an image</strong>
+            <span>PNG, JPG, or WebP · max 5&nbsp;MB · min 512×512 (1024×1024 ideal)</span>
+          </span>
+        </button>
       } @else {
-        <!-- Selected Logo Preview & Controls -->
-        <div class="preview-panel" [class.muted-panel]="keepOriginal()">
-          <div class="file-meta-bar">
-            <div class="file-meta-info">
-              <div class="file-name-row">
-                <strong class="file-name code-font" [title]="fileName()" data-testid="icon-filename">{{ fileName() }}</strong>
+        <div class="preview-shell" [class.is-disabled]="keepOriginal()">
+          <!-- File Info & Actions -->
+          <div class="meta-bar">
+            <div class="meta-text">
+              <div class="meta-title-row">
+                <strong class="file-name mono" [title]="fileName()" data-testid="icon-filename">{{ fileName() }}</strong>
                 @if (isUploading()) {
-                  <span class="status-pill uploading">Validating...</span>
+                  <span class="state-tag state-uploading">Validating…</span>
                 } @else if (uploadedId()) {
-                  <span class="status-pill ready">Ready</span>
+                  <span class="state-tag state-ready status-pill ready">Ready</span>
                 }
               </div>
-              <div class="file-specs" data-testid="icon-meta">
+              <div class="meta-specs mono tabular" data-testid="icon-meta">
                 <span>{{ imageWidth() }} × {{ imageHeight() }} px</span>
-                <span class="dot">·</span>
+                <span aria-hidden="true">·</span>
                 <span>{{ formattedSize() }}</span>
                 @if (isNonSquare()) {
-                  <span class="dot">·</span>
-                  <span class="non-square-tag">Non-square</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="non-square-note">Non-square</span>
                 }
               </div>
             </div>
 
-            <div class="file-meta-actions">
+            <div class="meta-actions">
               <button
                 type="button"
-                class="btn-change-logo"
+                class="btn-util"
                 (click)="openFilePicker()"
                 [disabled]="isUploading()"
               >
@@ -115,25 +109,25 @@ const MAX_DIMENSION = 4096;
               </button>
               <button
                 type="button"
-                class="btn-remove-logo"
+                class="btn-danger-ghost"
                 (click)="removeLogo()"
                 [disabled]="isUploading()"
                 data-testid="remove-logo-btn"
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                </svg>
-                <span>Remove selected logo</span>
+                Remove selected logo
               </button>
             </div>
           </div>
 
-          <!-- Android Launcher Mask Live Previews -->
-          <div class="masks-section">
-            <span class="control-label">Android launcher previews</span>
+          @if (isUploading()) {
+            <span class="inline-progress" role="progressbar" aria-label="Uploading and validating icon"></span>
+          }
+
+          <!-- Android Launcher Masks -->
+          <div class="masks-wrap">
+            <span class="sub-label">Launcher mask previews</span>
             <div class="masks-grid" data-testid="icon-preview-masks">
-              <div class="mask-card">
+              <div class="mask-cell">
                 <div
                   class="mask-frame mask-circle"
                   [style.background-color]="bgColor()"
@@ -145,15 +139,17 @@ const MAX_DIMENSION = 4096;
                   >
                     <img
                       [src]="previewUrl()!"
-                      alt="Circle launcher preview"
+                      width="44"
+                      height="44"
+                      alt="Circle launcher icon preview"
                       [class.fit-contain]="useFitCanvas()"
                     />
                   </div>
                 </div>
-                <span class="mask-name">Circle</span>
+                <span class="mask-caption">Circle</span>
               </div>
 
-              <div class="mask-card">
+              <div class="mask-cell">
                 <div
                   class="mask-frame mask-squircle"
                   [style.background-color]="bgColor()"
@@ -165,15 +161,17 @@ const MAX_DIMENSION = 4096;
                   >
                     <img
                       [src]="previewUrl()!"
-                      alt="Squircle launcher preview"
+                      width="44"
+                      height="44"
+                      alt="Squircle launcher icon preview"
                       [class.fit-contain]="useFitCanvas()"
                     />
                   </div>
                 </div>
-                <span class="mask-name">Squircle</span>
+                <span class="mask-caption">Squircle</span>
               </div>
 
-              <div class="mask-card">
+              <div class="mask-cell">
                 <div
                   class="mask-frame mask-square"
                   [style.background-color]="bgColor()"
@@ -185,33 +183,35 @@ const MAX_DIMENSION = 4096;
                   >
                     <img
                       [src]="previewUrl()!"
-                      alt="Square launcher preview"
+                      width="44"
+                      height="44"
+                      alt="Square launcher icon preview"
                       [class.fit-contain]="useFitCanvas()"
                     />
                   </div>
                 </div>
-                <span class="mask-name">Square</span>
+                <span class="mask-caption">Square</span>
               </div>
             </div>
           </div>
 
-          <!-- Non-square Crop / Fit Controls -->
+          <!-- Non-square Crop/Fit Control -->
           @if (isNonSquare()) {
-            <div class="control-block" data-testid="nonsquare-controls">
-              <span class="control-label">Non-square image framing</span>
-              <div class="crop-toggle">
+            <div class="control-group" data-testid="nonsquare-controls">
+              <span class="sub-label">Non-square framing</span>
+              <div class="seg-inline">
                 <button
                   type="button"
-                  class="crop-option"
-                  [class.selected]="cropMode() === 'crop'"
+                  class="seg-item"
+                  [class.active]="cropMode() === 'crop'"
                   (click)="setCropMode('crop')"
                 >
                   Crop to center
                 </button>
                 <button
                   type="button"
-                  class="crop-option"
-                  [class.selected]="cropMode() === 'fit'"
+                  class="seg-item"
+                  [class.active]="cropMode() === 'fit'"
                   (click)="setCropMode('fit')"
                 >
                   Fit with background color
@@ -219,22 +219,23 @@ const MAX_DIMENSION = 4096;
               </div>
 
               @if (cropMode() === 'fit') {
-                <div class="color-picker-row">
-                  <label class="color-field-label" for="fit-bg-color">Fit fill color</label>
+                <div class="color-row">
+                  <label class="color-label" for="fit-bg-color">Fit fill color</label>
                   <div class="color-inputs">
                     <input
                       id="fit-bg-color"
                       type="color"
-                      class="color-swatch-input"
+                      class="color-native"
                       [value]="fitBgColor()"
                       (input)="onFitBgColorChange($event)"
                     />
                     <input
                       type="text"
-                      class="hex-input code-font"
+                      class="hex-field mono"
                       [value]="fitBgColor()"
                       (change)="onFitBgHexInput($event)"
                       maxlength="7"
+                      spellcheck="false"
                       aria-label="Fit background hex color"
                     />
                   </div>
@@ -243,36 +244,38 @@ const MAX_DIMENSION = 4096;
             </div>
           }
 
-          <!-- Adaptive Icon Background Layer Color -->
-          <div class="control-block">
-            <label class="control-label" for="adaptive-bg-color">Adaptive icon background color</label>
-            <div class="color-picker-row">
+          <!-- Adaptive Background Color -->
+          <div class="control-group">
+            <label class="sub-label" for="adaptive-bg-color">Adaptive icon background color</label>
+            <div class="color-row">
               <div class="color-inputs">
                 <input
                   id="adaptive-bg-color"
                   type="color"
-                  class="color-swatch-input"
+                  class="color-native"
                   [value]="bgColor()"
                   (input)="onBgColorChange($event)"
                   data-testid="adaptive-bg-color-input"
                 />
                 <input
                   type="text"
-                  class="hex-input code-font"
+                  class="hex-field mono"
                   [value]="bgColor()"
                   (change)="onBgHexInput($event)"
                   maxlength="7"
+                  spellcheck="false"
                   aria-label="Adaptive icon background hex color"
                 />
               </div>
 
-              <div class="quick-swatches">
+              <div class="swatch-list" role="group" aria-label="Preset background colors">
                 @for (swatch of presetColors; track swatch) {
                   <button
                     type="button"
                     class="swatch-btn"
                     [style.background-color]="swatch"
                     [class.active]="bgColor().toUpperCase() === swatch"
+                    [attr.aria-label]="'Use background color ' + swatch"
                     [title]="'Use ' + swatch"
                     (click)="setBgColor(swatch)"
                   ></button>
@@ -281,79 +284,73 @@ const MAX_DIMENSION = 4096;
             </div>
           </div>
 
-          <!-- Injection Failure Fallback Option -->
-          <label class="checkbox-row fallback-toggle">
-            <input
-              type="checkbox"
-              [checked]="fallbackToOriginal()"
-              (change)="onFallbackToggle($event)"
-              data-testid="icon-fallback-checkbox"
-            />
-            <span>Fall back to original project icon if injection fails</span>
-          </label>
+          <!-- Fallback Checkbox -->
+          <div class="fallback-bar">
+            <label class="check-label">
+              <input
+                type="checkbox"
+                [checked]="fallbackToOriginal()"
+                (change)="onFallbackToggle($event)"
+                data-testid="icon-fallback-checkbox"
+              />
+              <span>Fall back to original project icon if injection fails</span>
+            </label>
+          </div>
         </div>
       }
     </div>
   `,
   styles: [`
-    .icon-section {
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 16px;
+    .icon-block {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: var(--space-3);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--border-subtle);
     }
 
-    .section-header {
+    .icon-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--space-3);
       flex-wrap: wrap;
     }
 
-    .section-title-row {
+    .icon-title-group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
     }
 
-    .section-title {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--text-main);
+    .icon-title {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-primary);
     }
 
-    .badge-subtle {
-      font-size: 0.7rem;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: var(--radius-pill);
-      background: var(--bg-surface);
+    .opt-label {
+      font-size: var(--text-xs);
       color: var(--text-muted);
-      border: 1px solid var(--border-subtle);
     }
 
-    .checkbox-row {
+    .check-label {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-size: 0.82rem;
-      color: var(--text-muted);
+      gap: var(--space-2);
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
       cursor: pointer;
       user-select: none;
-      margin: 0;
+      min-height: 32px;
     }
 
-    .checkbox-row input[type="checkbox"] {
+    .check-label input[type='checkbox'] {
       width: 16px;
       height: 16px;
       padding: 0;
       margin: 0;
-      accent-color: var(--accent-primary);
-      color-scheme: dark;
+      accent-color: var(--accent);
       cursor: pointer;
       flex-shrink: 0;
     }
@@ -373,102 +370,97 @@ const MAX_DIMENSION = 4096;
     .icon-error {
       display: flex;
       align-items: flex-start;
-      gap: 10px;
-      padding: 10px 12px;
+      gap: var(--space-2);
+      padding: var(--space-3);
+      background: var(--sem-error-bg);
+      border: 1px solid var(--sem-error-border);
+      border-left: 3px solid var(--sem-error);
       border-radius: var(--radius-sm);
-      font-size: 0.82rem;
-      background: var(--status-rose-bg);
-      border: 1px solid var(--status-rose-border);
-      color: #fca5a5;
-      line-height: 1.4;
+      color: var(--sem-error-text);
+      font-size: var(--text-xs);
+      line-height: var(--leading-snug);
     }
 
     .icon-error svg {
       flex-shrink: 0;
+      color: var(--sem-error);
       margin-top: 1px;
-      color: #ef4444;
     }
 
     .drop-zone {
-      border: 1.5px dashed var(--border-muted);
-      border-radius: var(--radius-md);
-      background: var(--bg-surface);
-      padding: 20px 16px;
+      width: 100%;
+      padding: var(--space-4);
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
       display: flex;
       align-items: center;
-      gap: 14px;
-      cursor: pointer;
-      transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+      justify-content: flex-start;
+      gap: var(--space-3);
+      text-align: left;
+      color: var(--text-secondary);
+      min-height: 68px;
     }
 
     .drop-zone:hover,
     .drop-zone.drag-over {
-      border-color: var(--accent-primary);
-      background: rgba(56, 189, 248, 0.06);
-      opacity: 1;
+      border-color: var(--accent);
+      background: var(--accent-subtle);
+      color: var(--text-primary);
     }
 
-    .drop-zone.dimmed {
-      opacity: 0.85;
+    .drop-zone.is-muted {
+      opacity: 0.88;
     }
 
-    .drop-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: var(--radius-sm);
-      background: var(--accent-primary-light);
-      color: var(--accent-primary);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .drop-zone svg {
       flex-shrink: 0;
-    }
-
-    .drop-copy {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      min-width: 0;
-    }
-
-    .drop-copy strong {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-
-    .drop-copy span {
-      font-size: 0.78rem;
       color: var(--text-muted);
     }
 
-    .preview-panel {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 16px;
+    .drop-text {
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      transition: opacity 0.15s ease;
+      gap: 2px;
+      min-width: 0;
     }
 
-    .preview-panel.muted-panel {
+    .drop-text strong {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .drop-text span {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+
+    .preview-shell {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .preview-shell.is-disabled {
       opacity: 0.55;
     }
 
-    .file-meta-bar {
+    .meta-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      padding-bottom: 12px;
+      gap: var(--space-3);
+      padding-bottom: var(--space-3);
       border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
     }
 
-    .file-meta-info {
+    .meta-text {
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -476,125 +468,128 @@ const MAX_DIMENSION = 4096;
       flex: 1;
     }
 
-    .file-name-row {
+    .meta-title-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
       min-width: 0;
     }
 
     .file-name {
-      font-size: 0.84rem;
-      color: var(--text-main);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-primary);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .status-pill {
-      font-size: 0.7rem;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: var(--radius-pill);
+    .state-tag {
+      font-size: var(--text-xs);
+      font-weight: 500;
+      padding: 1px 6px;
+      border-radius: var(--radius-xs);
       flex-shrink: 0;
     }
 
-    .status-pill.uploading {
-      background: var(--status-amber-bg);
-      color: #fcd34d;
-      border: 1px solid var(--status-amber-border);
+    .state-uploading {
+      background: var(--sem-warning-bg);
+      border: 1px solid var(--sem-warning-border);
+      color: var(--sem-warning-text);
     }
 
-    .status-pill.ready {
-      background: var(--status-emerald-bg);
-      color: #6ee7b7;
-      border: 1px solid var(--status-emerald-border);
+    .state-ready {
+      background: var(--sem-success-bg);
+      border: 1px solid var(--sem-success-border);
+      color: var(--sem-success-text);
     }
 
-    .file-specs {
+    .meta-specs {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 0.76rem;
+      gap: var(--space-2);
+      font-size: var(--text-xs);
       color: var(--text-muted);
       flex-wrap: wrap;
     }
 
-    .non-square-tag {
-      color: #fcd34d;
+    .non-square-note {
+      color: var(--sem-warning-text);
       font-weight: 500;
     }
 
-    .file-meta-actions {
+    .meta-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
       flex-shrink: 0;
     }
 
-    .btn-change-logo {
-      padding: 6px 10px;
+    .btn-util,
+    .btn-danger-ghost {
+      height: 36px;
+      padding: 0 var(--space-3);
       border-radius: var(--radius-sm);
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-muted);
-      color: var(--text-main);
-      font-size: 0.78rem;
+      font-size: var(--text-xs);
+      white-space: nowrap;
     }
 
-    .btn-change-logo:hover:not(:disabled) {
-      border-color: var(--accent-primary);
-      color: var(--accent-primary);
+    .btn-util {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
     }
 
-    .btn-remove-logo {
-      padding: 6px 10px;
-      border-radius: var(--radius-sm);
-      background: var(--status-rose-bg);
-      border: 1px solid var(--status-rose-border);
-      color: #fca5a5;
-      font-size: 0.78rem;
+    .btn-util:hover:not(:disabled) {
+      background: var(--bg-hover);
     }
 
-    .btn-remove-logo:hover:not(:disabled) {
-      background: rgba(239, 68, 68, 0.24);
+    .btn-danger-ghost {
+      background: var(--bg-surface);
+      border: 1px solid var(--sem-error-border);
+      color: var(--sem-error-text);
     }
 
-    .control-label {
+    .btn-danger-ghost:hover:not(:disabled) {
+      background: var(--sem-error-bg);
+    }
+
+    .sub-label {
       display: block;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 8px;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: var(--space-2);
     }
 
     .masks-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+      gap: var(--space-3);
     }
 
-    .mask-card {
-      background: var(--bg-surface-elevated);
+    .mask-cell {
+      background: var(--bg-hover);
       border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 14px 10px 10px;
+      border-radius: var(--radius-sm);
+      padding: var(--space-4) var(--space-2) var(--space-3);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
     }
 
     .mask-frame {
-      width: 68px;
-      height: 68px;
+      width: 64px;
+      height: 64px;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-strong);
     }
 
+    /* Literal Android launcher shape previews */
     .mask-circle {
       border-radius: 50%;
     }
@@ -614,7 +609,6 @@ const MAX_DIMENSION = 4096;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      border-radius: 4px;
     }
 
     .mask-safe-zone img {
@@ -628,167 +622,188 @@ const MAX_DIMENSION = 4096;
       object-fit: contain;
     }
 
-    .mask-name {
-      font-size: 0.75rem;
-      font-weight: 500;
+    .mask-caption {
+      font-size: var(--text-xs);
       color: var(--text-muted);
     }
 
-    .control-block {
+    .control-group {
       display: flex;
       flex-direction: column;
     }
 
-    .crop-toggle {
+    .seg-inline {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 10px;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
     }
 
-    .crop-option {
-      padding: 8px 12px;
+    .seg-item {
+      min-height: 40px;
+      padding: 0 var(--space-3);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
-      background: var(--bg-surface-elevated);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-muted);
-      font-size: 0.8rem;
-      font-weight: 500;
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
     }
 
-    .crop-option:hover {
-      border-color: var(--border-muted);
-      color: var(--text-main);
+    .seg-item:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
     }
 
-    .crop-option.selected {
-      background: rgba(56, 189, 248, 0.1);
-      border-color: var(--accent-primary);
-      color: var(--text-main);
+    .seg-item.active {
+      border-color: var(--accent);
+      background: var(--accent-subtle);
+      color: var(--text-primary);
     }
 
-    .color-picker-row {
+    .color-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      justify-content: flex-start;
+      gap: var(--space-4);
       flex-wrap: wrap;
     }
 
-    .color-field-label {
-      font-size: 0.78rem;
-      color: var(--text-muted);
+    .color-label {
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
     }
 
     .color-inputs {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
     }
 
-    .color-swatch-input {
+    .color-native {
       width: 38px;
-      height: 34px;
-      padding: 2px;
+      height: 36px;
+      padding: 0;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--border-muted);
-      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-strong);
+      background: transparent;
       cursor: pointer;
       flex-shrink: 0;
+      overflow: hidden;
     }
 
-    .hex-input {
+    .color-native::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .color-native::-webkit-color-swatch {
+      border: none;
+      border-radius: 3px;
+    }
+
+    .color-native::-moz-color-swatch {
+      border: none;
+    }
+
+    .hex-field {
       width: 96px;
-      height: 34px;
-      padding: 4px 10px;
-      font-size: 0.82rem;
+      height: 36px;
+      padding: 0 var(--space-2);
+      font-size: var(--text-xs);
       text-transform: uppercase;
+      background: var(--bg-surface);
     }
 
-    .quick-swatches {
+    .swatch-list {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
     }
 
     .swatch-btn {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      border: 2px solid var(--border-muted);
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-strong);
       padding: 0;
     }
 
     .swatch-btn.active {
-      border-color: var(--accent-primary);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
-    .fallback-toggle {
-      padding-top: 8px;
+    .fallback-bar {
+      padding-top: var(--space-3);
       border-top: 1px solid var(--border-subtle);
     }
 
-    @media (max-width: 600px) {
-      .icon-section {
-        padding: 14px 12px;
-      }
-
-      .section-header {
+    @media (max-width: 640px) {
+      .icon-header {
         flex-direction: column;
         align-items: flex-start;
-        gap: 8px;
+        gap: var(--space-2);
       }
 
-      .drop-zone {
-        padding: 16px 12px;
-        gap: 12px;
+      .preview-shell {
+        padding: var(--space-3);
       }
 
-      .preview-panel {
-        padding: 12px;
-      }
-
-      .file-meta-bar {
+      .meta-bar {
         flex-direction: column;
         align-items: stretch;
       }
 
-      .file-meta-actions {
+      .meta-actions {
         width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-2);
       }
 
-      .btn-change-logo {
-        flex: 0 0 auto;
-        justify-content: center;
-        height: 38px;
-        padding: 0 14px;
-        white-space: nowrap;
+      .btn-util,
+      .btn-danger-ghost {
+        height: var(--touch-min);
+        width: 100%;
+        padding: 0 var(--space-2);
       }
 
-      .btn-remove-logo {
-        flex: 1;
-        justify-content: center;
-        height: 38px;
-        padding: 0 10px;
-        white-space: nowrap;
+      .check-label {
+        min-height: var(--touch-min);
+      }
+
+      .swatch-btn {
+        width: 36px;
+        height: 36px;
+      }
+
+      .swatch-list {
+        gap: var(--space-2);
       }
 
       .masks-grid {
-        gap: 8px;
+        gap: var(--space-2);
       }
 
-      .mask-card {
-        padding: 10px 6px 8px;
+      .mask-cell {
+        padding: var(--space-3) var(--space-1) var(--space-2);
       }
 
       .mask-frame {
-        width: 58px;
-        height: 58px;
+        width: 56px;
+        height: 56px;
       }
 
-      .crop-toggle {
+      .seg-inline {
         grid-template-columns: 1fr;
+      }
+
+      .seg-item {
+        min-height: var(--touch-min);
+      }
+
+      .color-native,
+      .hex-field {
+        height: var(--touch-min);
       }
     }
   `]
@@ -800,7 +815,7 @@ export class AppIconPickerComponent implements OnDestroy {
 
   readonly selectionChange = output<CustomIconSelection>();
 
-  readonly presetColors = ['#FFFFFF', '#000000', '#0F172A', '#38BDF8', '#10B981'];
+  readonly presetColors = ['#FFFFFF', '#111318', '#0F172A', '#C2410C', '#15803D'];
 
   readonly keepOriginal = signal<boolean>(true);
   readonly isDragging = signal<boolean>(false);
@@ -871,7 +886,6 @@ export class AppIconPickerComponent implements OnDestroy {
     if (file) {
       void this.handleFile(file);
     }
-    // Reset input value so re-selecting the same file still fires change
     input.value = '';
   }
 
@@ -956,7 +970,6 @@ export class AppIconPickerComponent implements OnDestroy {
   private async handleFile(file: File): Promise<void> {
     this.errorMessage.set('');
 
-    // 1. Validate file size (max 5 MB)
     if (file.size === 0) {
       this.errorMessage.set('Selected file is empty.');
       return;
@@ -967,7 +980,6 @@ export class AppIconPickerComponent implements OnDestroy {
       return;
     }
 
-    // 2. Validate real magic bytes + MIME type (PNG, JPG, WebP only)
     const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/webp']);
     const lowerName = file.name.toLowerCase();
     const hasAllowedExt =
@@ -977,7 +989,7 @@ export class AppIconPickerComponent implements OnDestroy {
       lowerName.endsWith('.webp');
 
     if (file.type && !allowedMimes.has(file.type) && !hasAllowedExt) {
-      this.errorMessage.set('Unsupported file type. Please select a PNG, JPG, or WebP image.');
+      this.errorMessage.set('Unsupported file type. Select a PNG, JPG, or WebP image.');
       return;
     }
 
@@ -991,7 +1003,6 @@ export class AppIconPickerComponent implements OnDestroy {
       return;
     }
 
-    // 3. Decode image locally to inspect pixel dimensions
     const objectUrl = URL.createObjectURL(file);
     let dims: { width: number; height: number };
     try {
@@ -1018,7 +1029,6 @@ export class AppIconPickerComponent implements OnDestroy {
       return;
     }
 
-    // Replace previous preview & delete old staged server file if any
     const oldId = this.uploadedId();
     if (oldId) {
       this.api.deleteAppIcon(oldId).subscribe({ error: () => {} });
@@ -1035,7 +1045,6 @@ export class AppIconPickerComponent implements OnDestroy {
     this.isUploading.set(true);
     this.emitSelection();
 
-    // 4. Upload to POST /api/build/icon for server-side validation and staging
     this.api.uploadAppIcon(file).subscribe({
       next: (res) => {
         this.isUploading.set(false);
@@ -1064,21 +1073,18 @@ export class AppIconPickerComponent implements OnDestroy {
       const b = new Uint8Array(buf);
       if (b.length < 12) return false;
 
-      // PNG: 89 50 4E 47 0D 0A 1A 0A
       const isPng =
         b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 &&
         b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a;
       if (isPng) return true;
 
-      // JPEG: FF D8 FF
       const isJpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
       if (isJpeg) return true;
 
-      // WebP: RIFF....WEBP
-      const isWebp =
+      return (
         b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
-        b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
-      return isWebp;
+        b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
+      );
     } catch {
       return false;
     }
